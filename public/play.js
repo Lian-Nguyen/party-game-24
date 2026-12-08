@@ -51,7 +51,7 @@ function render(d){
   modal.classList.add("hidden");modal.setAttribute("aria-hidden","true");return;
  }
  const answered=true;
- modal.dataset.stage=answered?"answer":"question";
+ modal.dataset.stage="result";
  $("#revealNumber").textContent=`THỬ THÁCH · Ô SỐ ${active.number}`;
  $("#revealStatus").textContent="KẾT QUẢ & TÍNH ĐIỂM";
  $("#revealQuestion").innerHTML=content(active.question);
@@ -69,8 +69,7 @@ function render(d){
    return `<button class="award-btn team-color-${index%6}" data-action="award-team" data-team="${index}" data-number="${active.number}" ${!validTarget?"disabled":""}>🏆 ${label}</button>`;
   }).join("");
   $("#revealAnswer").innerHTML=`<strong>ĐÁP ÁN</strong>${content(active.answer)}${active.scoreAwarded?'<div class="score-awarded">✓ ĐÃ TÍNH ĐIỂM</div>':`<div class="award-actions"><span>${subtract?"CHỌN ĐỘI TRẢ LỜI · ĐỘI LIỀN KỀ SẼ BỊ TRỪ ĐIỂM":"CHỌN ĐỘI ĐƯỢC CỘNG ĐIỂM"}</span>${awardButtons}</div>`}`;
- $("#revealAnswer").classList.toggle("hidden",!answered);
- $("#revealAnswerBtn").classList.toggle("hidden",answered);
+ $("#revealAnswer").classList.remove("hidden");
  modal.classList.remove("hidden");modal.setAttribute("aria-hidden","false");
 }
 document.addEventListener("click",e=>{
