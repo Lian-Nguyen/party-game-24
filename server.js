@@ -226,6 +226,7 @@ app.post("/api/games/:id/control", adminOnly, async (req, res) => {
     const number = Number(req.body?.number), action = clean(req.body?.action, 30);
     if (!Number.isInteger(number) || number < 1 || number > 24) return fail(res, 400, "Ô không hợp lệ.");
     const d = g.data, q = d.questions[number - 1];
+    if (d.finishedAt) return fail(res, 409, "Trò chơi đã kết thúc. Hãy bắt đầu ván mới để tiếp tục.");
     if (action === "show-question") { d.activeQuestion = number; q.questionVisible = true; q.answerVisible = false; }
     else if (action === "show-answer") { d.activeQuestion = number; q.questionVisible = true; q.answerVisible = true; }
     else if (action === "mark-used") { q.used = !q.used; }
@@ -305,7 +306,9 @@ app.post("/api/games/:id/score", adminOnly, async (req, res) => {
 app.post("/api/games/:id/undo-score", adminOnly, async (req, res) => {
   try {
     const g = await getGame(req.params.id); if (!g) return fail(res, 404, "Không tìm thấy trò chơi.");
-    const d = g.data; const last = d.scoreHistory?.pop();
+    const d = g.data;
+    if (d.finishedAt) return fail(res, 409, "Trò chơi đã chốt kết quả. Hãy bắt đầu ván mới trước khi điều chỉnh điểm.");
+    const last = d.scoreHistory?.pop();
     if (!last) return fail(res, 400, "Chưa có thao tác điểm để hoàn tác.");
     if (!d.teams[last.team]) return fail(res, 409, "Không thể hoàn tác vì đội trong lịch sử không còn tồn tại.");
     d.teams[last.team].score -= last.delta;
@@ -340,7 +343,7 @@ app.post("/api/games/:id/new-round", adminOnly, async (req, res) => {
   try {
     const g = await getGame(req.params.id); if (!g) return fail(res, 404, "Không tìm thấy trò chơi.");
     const d = g.data;
-    d.rounds = [...(d.rounds || []), { endedAt: new Date().toISOString(), scores: d.teams.map(t => ({ name: t.name, score: t.score })) }].slice(-100);
+    if (!d.finishedAt) d.rounds = [...(d.rounds || []), { endedAt: new Date().toISOString(), scores: d.teams.map(t => ({ name: t.name, score: t.score })) }].slice(-100);
     d.teams.forEach(t => t.score = 0);
     d.questions.forEach(q => { q.used = false; q.questionVisible = false; q.answerVisible = false; q.scoreAwarded = false; });
     d.activeQuestion = null; d.scoreHistory = []; d.finishedAt = null; d.finalRanking = null;
