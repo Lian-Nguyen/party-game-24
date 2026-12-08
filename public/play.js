@@ -21,4 +21,6 @@ function render(d){
  $("#revealAnswer").classList.toggle("hidden",!q.answerVisible);
  $("#revealAnswer").innerHTML=q.answerVisible?`<strong>ĐÁP ÁN</strong>${content(q.answer)}`:"";
 }
+document.addEventListener("click",e=>{if(e.target.closest("#closeReveal"))$("#reveal").classList.add("hidden");});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")$("#reveal").classList.add("hidden");});
 load();setInterval(load,2500);
