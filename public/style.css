@@ -201,3 +201,23 @@
 .ranking-row.winner{border:1px solid rgba(255,200,87,.35);border-radius:10px;background:rgba(255,200,87,.08);color:var(--gold);font-weight:800}
 .history-row small{display:block;margin-top:4px;color:var(--muted);font-size:10px}
 @media(max-width:600px){.active-award-card{align-items:stretch}.active-team-awards{width:100%}.active-team-awards .btn{flex:1}.ranking-heading{align-items:flex-start;flex-direction:column}}
+
+/* Player end-of-game winner announcement */
+.game-result{margin:24px 0 30px;animation:modalRise .35s ease}
+.game-result.hidden{display:none!important}
+.game-result-card{position:relative;overflow:hidden;padding:clamp(24px,4vw,42px);border:1px solid rgba(255,200,87,.48);border-radius:24px;text-align:center;background:radial-gradient(ellipse at 50% 0%,rgba(255,200,87,.22),transparent 62%),linear-gradient(145deg,#26314c,#101a30);box-shadow:0 22px 65px #0006}
+.game-result-kicker{color:#ffd36d;font-size:12px;font-weight:950;letter-spacing:2.4px}
+.game-result-card h2{margin:16px 0 10px;color:#fff;font-size:clamp(20px,3vw,30px);letter-spacing:1.5px}
+.winner-names{color:#ffd36d;font-size:clamp(30px,5vw,54px);font-weight:1000;line-height:1.15;text-shadow:0 5px 24px #ffc85735}
+.winner-score{margin:12px 0 24px;color:#fff;font-size:clamp(18px,2.5vw,25px);font-weight:950;letter-spacing:2px}
+.final-player-ranking{max-width:560px;margin:0 auto;text-align:left}
+.final-player-row{display:flex;justify-content:space-between;gap:14px;padding:12px 15px;border-top:1px solid #ffffff1b;color:#dce6fa}
+.final-player-row.winner{border:1px solid #ffc85770;border-radius:11px;background:#ffc85716;color:#ffdc8c;font-weight:900}
+.winner-date{margin:22px 0 0;color:#aab8d2;font-size:11px}
+.tile-card.used{border-color:#43516a!important;background:linear-gradient(145deg,#202b3d,#151e2d)!important;box-shadow:none!important;opacity:.62;filter:saturate(.42)}
+.tile-card.used .tile-pick{cursor:not-allowed}
+.tile-card.used .tile-number{color:#9aa8bc!important;text-decoration:line-through;text-decoration-thickness:2px}
+.tile-card.used .tile-state{color:#9aa8bc!important}
+.tile-card.used:hover{transform:none!important;border-color:#43516a!important;box-shadow:none!important}
+.tile-card.selected.used{opacity:1;filter:none;border-color:var(--gold)!important}
+@media(max-width:600px){.game-result-card{padding:24px 16px}.winner-names{overflow-wrap:anywhere}.final-player-row{font-size:13px}}

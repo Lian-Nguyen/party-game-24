@@ -39,16 +39,31 @@ function render(d){
  $("#playScores").innerHTML=d.teams.map(t=>`<div class="play-score"><div class="team-name">${esc(t.name)}</div><div class="team-score">${t.score}</div></div>`).join("");
  const active=d.activeQuestion?d.questions.find(x=>x.number===d.activeQuestion):null;
  const selected=!!(active&&active.questionVisible);
- $("#boardStatus").textContent=selected?`ĐANG CHƠI Ô ${active.number} / 24`:"CHỌN MỘT Ô ĐỂ BẮT ĐẦU";
+ const finished=!!d.finishedAt;
+ const ranking=Array.isArray(d.finalRanking)&&d.finalRanking.length?d.finalRanking:d.teams.map(t=>({name:t.name,score:t.score})).sort((a,b)=>b.score-a.score).map((t,i)=>({...t,rank:i+1}));
+ const winners=ranking.filter(t=>t.rank===1);
+ $("#boardStatus").textContent=finished?"ĐÃ KẾT THÚC TRÒ CHƠI":selected?`ĐANG CHƠI Ô ${active.number} / 24`:"CHỌN MỘT Ô ĐỂ BẮT ĐẦU";
+ let result=$("#gameResult");
+ if(!result){
+  result=document.createElement("section");result.id="gameResult";result.className="game-result hidden";
+  $("#playScores").insertAdjacentElement("afterend",result);
+ }
+ if(finished){
+  const winnerNames=winners.map(t=>esc(t.name)).join(" & ");
+  result.innerHTML=`<div class="game-result-card"><div class="game-result-kicker">🏆 TRÒ CHƠI ĐÃ KẾT THÚC</div><h2>${winners.length>1?"CÁC ĐỘI CHIẾN THẮNG":"ĐỘI CHIẾN THẮNG"}</h2><div class="winner-names">${winnerNames}</div><p class="winner-score">${winners[0]?.score??0} ĐIỂM</p><div class="final-player-ranking">${ranking.map(t=>`<div class="final-player-row ${t.rank===1?"winner":""}"><span>${t.rank===1?"🥇":t.rank===2?"🥈":t.rank===3?"🥉":`#${t.rank}`} · ${esc(t.name)}</span><strong>${t.score} điểm</strong></div>`).join("")}</div><p class="winner-date">Kết thúc lúc ${new Date(d.finishedAt).toLocaleString("vi-VN")}</p></div>`;
+  result.classList.remove("hidden");
+ }else{result.classList.add("hidden");}
  $("#playTiles").innerHTML=d.questions.map(item=>{
   const isSelected=!!(selected&&active.number===item.number);
-  return `<article class="tile-card ${item.used?"used":""} ${isSelected?"selected":""}">
-   <button class="tile-pick" data-action="${isSelected?"open-modal":"select-question"}" data-number="${item.number}" ${item.used&&!isSelected?"disabled":""} aria-label="${isSelected?"Mở lại ô":"Chọn ô số "+item.number}">
-    <span class="tile-number">${item.number}</span><span class="tile-state">${isSelected?"ĐANG CHƠI":(item.used?"ĐÃ DÙNG":"CHỌN Ô NÀY")}</span>
+  const isUsed=!!item.used;
+  const stateLabel=isUsed?"✓ ĐÃ CHƠI":isSelected?"ĐANG CHƠI":"CHƯA CHƠI";
+  return `<article class="tile-card ${isUsed?"used":""} ${isSelected?"selected":""}">
+   <button class="tile-pick" data-action="${isSelected?"open-modal":"select-question"}" data-number="${item.number}" ${(isUsed&&!isSelected)||finished?"disabled":""} aria-label="${isUsed?"Ô đã chơi":isSelected?"Mở lại ô":"Chọn ô số "+item.number}">
+    <span class="tile-number">${item.number}</span><span class="tile-state">${stateLabel}</span>
    </button></article>`;
  }).join("");
  const modal=$("#questionModal");
- if(!selected||modalHiddenFor===active.number){modal.classList.add("hidden");modal.setAttribute("aria-hidden","true");return;}
+ if(finished||!selected||modalHiddenFor===active.number){modal.classList.add("hidden");modal.setAttribute("aria-hidden","true");return;}
  const qa=active.playMode!=="score";
  const rule=active.scoreRule||{mode:"add",target:"selected",targetTeam:0,points:20};
  const points=Math.max(1,Number(rule.points)||20);
