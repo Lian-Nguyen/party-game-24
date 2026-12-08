@@ -7,7 +7,7 @@ Website trò chơi tương tác cho tiệc công ty. Frontend HTML/CSS/JS, backe
 - 24 ô bí mật; câu hỏi và đáp án độc lập dạng văn bản hoặc ảnh.
 - Admin đăng nhập bằng một tài khoản cấu hình qua Environment Variables.
 - Player xem bằng link `/play/:id`, không cần tài khoản.
-- 3 đội, điểm số, lịch sử cộng/trừ và hoàn tác.
+- Tùy chỉnh từ 2 đến 8 đội cho từng trò chơi, điểm số, lịch sử cộng/trừ và hoàn tác.
 - Nhiều bộ trò chơi, nhân bản, ván mới, xóa.
 - Export/import JSON có nhúng ảnh Base64.
 - Lưu dữ liệu trên Supabase, không phụ thuộc filesystem của Render.
@@ -87,6 +87,14 @@ Trong trang quản trị của từng trò chơi, chọn **Xuất JSON**. File c
 - Bản sao dùng lại URL ảnh của trò chơi gốc để tránh nhân đôi dung lượng. Vì vậy không tự xóa ảnh storage khi xóa trò chơi. Điều này tránh làm hỏng ảnh trong các bản sao nhưng có thể để lại file ảnh mồ côi.
 - Không có hệ thống đăng ký người chơi; link chơi là công khai. Bất kỳ ai có link đều có thể xem nội dung đã được MC mở.
 
+## Kiến trúc triển khai
+
+- `public/index.html`, `public/admin.html`, `public/play.html` là ba bề mặt giao diện; CSS dùng chung trong `public/style.css`.
+- `public/app.js` quản lý phiên quản trị, biên tập 24 câu, cấu hình 2–8 đội, upload ảnh và bảng điểm.
+- `public/play.js` là giao diện sân khấu công khai; người chơi chọn ô, tự mở đáp án và chọn đội được cộng điểm.
+- `server.js` là API duy nhất truy cập Supabase; service-role key chỉ nằm ở server. Player action được giới hạn tần suất, nhưng hiện trạng thái trò chơi vẫn lưu chung trong một JSONB và cập nhật theo kiểu đọc-sửa-ghi.
+- `supabase/schema.sql` giữ RLS bật và không cấp quyền truy cập trực tiếp cho trình duyệt.
+
 ## API chính
 
 - `POST /api/auth/login` — admin login
@@ -113,6 +121,12 @@ Trong trang quản trị của từng trò chơi, chọn **Xuất JSON**. File c
 6. Cộng điểm, tải lại trang, xác nhận điểm còn.
 7. Xuất JSON, tạo bản sao, thử import trên trò chơi thử nghiệm.
 
+## Việc cần làm trước khi mở rộng quy mô
+
+1. Chuyển các thao tác chọn ô, mở đáp án và cộng điểm sang PostgreSQL RPC/transaction để loại bỏ nguy cơ ghi đè khi nhiều người bấm cùng lúc.
+2. Cân nhắc Supabase Realtime hoặc SSE thay cho polling khi số lượng màn hình lớn.
+3. Bổ sung test tích hợp cho các luồng tạo game, chỉnh đội, tính điểm, hoàn tác và khôi phục backup.
+
 ## Giới hạn kiểm thử của gói source
 
-`npm run check` kiểm tra cú pháp JavaScript. Việc xác nhận database, đăng nhập, upload Storage và deploy thực tế cần project Supabase/Render cùng credentials của chủ sở hữu; không thể xác nhận các dịch vụ đó chỉ từ source code.
+`npm run check` kiểm tra cú pháp JavaScript của backend, trang quản trị và trang người chơi. Việc xác nhận database, đăng nhập, upload Storage và deploy thực tế cần project Supabase/Render cùng credentials của chủ sở hữu; không thể xác nhận các dịch vụ đó chỉ từ source code.
