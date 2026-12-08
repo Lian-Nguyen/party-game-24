@@ -143,3 +143,20 @@
 .modal-close{position:absolute;top:14px;right:16px;width:42px;height:42px;border:1px solid #ffffff26;border-radius:50%;background:#ffffff0d;color:var(--text);font-size:27px;line-height:1;cursor:pointer;display:grid;place-items:center;z-index:2}
 .modal-hint{text-align:center;color:var(--muted);font-size:9px;letter-spacing:1.5px;margin:28px 0 0}
 @media(max-width:760px){.play-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.tile-pick{min-height:82px}.question-modal{padding:10px}.question-modal-card{max-height:92vh;padding:60px 18px 24px;border-radius:19px}.question-modal .reveal-top{justify-content:flex-start;padding-left:0}.question-modal #revealStatus{font-size:8px}.question-modal .reveal-content{font-size:clamp(21px,5.7vw,30px);margin-top:24px}.question-modal .reveal-content img,.question-modal .answer-content img{max-height:38vh}}
+
+
+/* Larger quiz images and answer replaces question in the same modal position */
+.question-modal-card{width:min(1200px,100%)}
+.question-modal .reveal-content img,
+.question-modal .answer-content img{
+ max-width:min(100%,1100px);
+ max-height:64vh;
+ width:auto;
+ height:auto;
+ object-fit:contain;
+}
+.question-modal .answer-content{margin-top:clamp(24px,5vh,46px)}
+@media(max-width:760px){
+ .question-modal .reveal-content img,
+ .question-modal .answer-content img{max-height:58vh;max-width:100%}
+}

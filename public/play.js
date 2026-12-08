@@ -55,6 +55,7 @@ function render(d){
  $("#revealNumber").textContent=`THỬ THÁCH · Ô SỐ ${active.number}`;
  $("#revealStatus").textContent=answered?"ĐÁP ÁN ĐÃ MỞ":"CÂU HỎI";
  $("#revealQuestion").innerHTML=content(active.question);
+ $("#revealQuestion").classList.toggle("hidden",answered);
  $("#revealAnswer").innerHTML=answered?`<strong>ĐÁP ÁN CHÍNH XÁC</strong>${content(active.answer)}${active.scoreAwarded?'<div class="score-awarded">✓ ĐÃ TÍNH ĐIỂM +20</div>':`<div class="award-actions"><span>ĐỘI NÀO TRẢ LỜI ĐÚNG?</span>${d.teams.map((team,index)=>`<button class="award-btn team-color-${index%6}" data-action="award-team" data-team="${index}" data-number="${active.number}">🏆 ${esc(team.name)} +20</button>`).join("")}</div>`}`:"";
  $("#revealAnswer").classList.toggle("hidden",!answered);
  $("#revealAnswerBtn").classList.toggle("hidden",answered);
