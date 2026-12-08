@@ -119,3 +119,27 @@
 @keyframes tileExpand{from{opacity:.7;transform:translateY(7px)}to{opacity:1;transform:none}}
 @media(max-width:760px){.play-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.tile-pick{min-height:80px;padding:10px}.tile-card.selected .tile-pick{padding:12px 14px 6px}.inline-question,.inline-answer{font-size:clamp(19px,4.8vw,27px)}.award-btn{flex:1;min-width:130px;padding:13px 10px}}
 @media(max-width:420px){.play-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.tile-pick{min-height:72px}.inline-challenge{padding:4px 10px 20px}}
+
+/* Player board stays fixed; question and answer live in a centered show modal */
+.tile-card.selected{grid-column:auto!important;outline:2px solid var(--gold);outline-offset:2px;animation:none}
+.tile-card.selected .tile-pick{min-height:0;padding:16px 8px;flex-direction:column;justify-content:center;align-items:center}
+.tile-card.selected .tile-number{color:var(--gold)}
+.tile-pick{width:100%;min-height:108px;border:0;background:transparent;color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer;padding:14px 8px}
+.tile-pick:disabled{cursor:not-allowed}
+.tile-card:not(.used):hover{transform:translateY(-3px);border-color:var(--gold);box-shadow:0 12px 28px #0005}
+.tile-number{font-size:clamp(22px,3vw,34px);font-weight:950}
+.tile-state{font-size:9px;letter-spacing:1.2px;color:var(--muted);font-weight:800;text-align:center}
+.question-modal.hidden{display:none!important}
+.question-modal{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:clamp(12px,3vw,38px);background:rgba(2,5,13,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.question-modal-card{position:relative;width:min(1000px,100%);max-height:90vh;overflow:auto;overscroll-behavior:contain;padding:clamp(28px,5vw,60px);border-radius:26px;border:1px solid rgba(129,165,230,.3);background:radial-gradient(ellipse at 50% 0%,rgba(61,91,153,.45),transparent 62%),linear-gradient(145deg,#1a2949,#0b1428);box-shadow:0 35px 110px #000b,0 0 65px #54d6d012;animation:modalRise .25s ease}
+.question-modal .reveal-top{display:flex;justify-content:center;align-items:center;position:relative;padding:0 54px 20px;border-bottom:1px solid #ffffff1c}
+.question-modal #revealNumber{font-size:clamp(13px,1.5vw,17px);letter-spacing:2px;color:#9cebe4;font-weight:900}
+.question-modal #revealStatus{position:absolute;right:0;top:0}
+.question-modal .reveal-content{font-size:clamp(24px,4vw,44px);line-height:1.5;text-align:center;margin:clamp(24px,5vh,46px) auto 0;max-width:900px;font-weight:850;overflow-wrap:anywhere}
+.question-modal .reveal-content img,.question-modal .answer-content img{max-width:100%;max-height:44vh;width:auto;height:auto;object-fit:contain;border-radius:16px;display:block;margin:12px auto}
+.question-modal .answer-content{max-width:900px;margin:28px auto 0;padding:24px 0 0;color:#7bf0dc;border-top:1px solid #54d6d04a;font-size:clamp(20px,3vw,32px);line-height:1.5;text-align:center;overflow-wrap:anywhere}
+.question-modal .answer-content strong{display:block;margin-bottom:14px;color:var(--gold);font-size:12px;letter-spacing:3px}
+.modal-reveal-btn{display:flex;margin:32px auto 0;min-width:min(300px,100%);justify-content:center}
+.modal-close{position:absolute;top:14px;right:16px;width:42px;height:42px;border:1px solid #ffffff26;border-radius:50%;background:#ffffff0d;color:var(--text);font-size:27px;line-height:1;cursor:pointer;display:grid;place-items:center;z-index:2}
+.modal-hint{text-align:center;color:var(--muted);font-size:9px;letter-spacing:1.5px;margin:28px 0 0}
+@media(max-width:760px){.play-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.tile-pick{min-height:82px}.question-modal{padding:10px}.question-modal-card{max-height:92vh;padding:60px 18px 24px;border-radius:19px}.question-modal .reveal-top{justify-content:flex-start;padding-left:0}.question-modal #revealStatus{font-size:8px}.question-modal .reveal-content{font-size:clamp(21px,5.7vw,30px);margin-top:24px}.question-modal .reveal-content img,.question-modal .answer-content img{max-height:38vh}}
