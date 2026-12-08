@@ -15,18 +15,59 @@ async function load(force=false){
  catch(e){setConnection(false);if(!lastUpdated)$("#playName").textContent=e.message;}finally{requestInFlight=false;}
 }
 function content(item){if(!item)return "";if(item.type==="image")return `<img class="inline-media" src="${esc(item.url)}" alt="Nội dung trò chơi">`;return `<div class="inline-text">${esc(item.text||"").replace(/\n/g,"<br>")}</div>`;}
+let currentData=null,modalHiddenFor=null;
+function closeQuestionModal(){
+ const active=currentData?.activeQuestion;
+ if(active)modalHiddenFor=active;
+ $("#questionModal").classList.add("hidden");
+ $("#questionModal").setAttribute("aria-hidden","true");
+}
+function openQuestionModal(){
+ if(!currentData?.activeQuestion)return;
+ modalHiddenFor=null;
+ render(currentData);
+ $("#questionModal").classList.remove("hidden");
+ $("#questionModal").setAttribute("aria-hidden","false");
+ $("#questionModalClose").focus();
+}
 function render(d){
+ currentData=d;
  $("#playName").textContent=d.name;
  $("#playScores").innerHTML=d.teams.map(t=>`<div class="play-score"><div class="team-name">${esc(t.name)}</div><div class="team-score">${t.score}</div></div>`).join("");
  const active=d.activeQuestion?d.questions.find(x=>x.number===d.activeQuestion):null;
- $("#boardStatus").textContent=active&&active.questionVisible?`ĐANG CHƠI Ô ${active.number} / 24`:"CHỌN MỘT Ô ĐỂ BẮT ĐẦU";
+ const selected=!!(active&&active.questionVisible);
+ $("#boardStatus").textContent=selected?`ĐANG CHƠI Ô ${active.number} / 24`:"CHỌN MỘT Ô ĐỂ BẮT ĐẦU";
  $("#playTiles").innerHTML=d.questions.map(item=>{
-  const selected=!!(active&&active.number===item.number&&item.questionVisible);
-  const challenge=selected?`<div class="inline-challenge"><div class="inline-question-label">CÂU HỎI</div><div class="inline-question">${content(item.question)}</div>
-   ${item.answerVisible?`<div class="inline-answer"><div class="inline-answer-label">ĐÁP ÁN</div>${content(item.answer)}${item.scoreAwarded?'<div class="score-awarded">✓ ĐÃ TÍNH ĐIỂM +20</div>':`<div class="award-actions"><span>ĐỘI NÀO TRẢ LỜI ĐÚNG?</span>${d.teams.map((team,index)=>`<button class="award-btn team-color-${index%6}" data-action="award-team" data-team="${index}" data-number="${item.number}">🏆 ${esc(team.name)} +20</button>`).join("")}</div>`}</div>`:`<button class="reveal-answer-btn" data-action="reveal-answer" data-number="${item.number}">HIỆN ĐÁP ÁN <span>→</span></button>`}</div>`:"";
-  return `<article class="tile-card ${item.used?"used":""} ${selected?"selected":""}"><button class="tile-pick" data-action="select-question" data-number="${item.number}" ${item.used&&!selected?"disabled":""}><span class="tile-number">${item.number}</span><span class="tile-state">${selected?(item.answerVisible?"ĐANG XEM ĐÁP ÁN":"ĐANG XEM CÂU HỎI"):(item.used?"ĐÃ DÙNG":"CHỌN Ô NÀY")}</span></button>${challenge}</article>`;
+  const isSelected=!!(selected&&active.number===item.number);
+  return `<article class="tile-card ${item.used?"used":""} ${isSelected?"selected":""}">
+   <button class="tile-pick" data-action="${isSelected?"open-modal":"select-question"}" data-number="${item.number}" ${item.used&&!isSelected?"disabled":""} aria-label="${isSelected?"Mở lại câu hỏi":"Chọn ô số "+item.number}">
+    <span class="tile-number">${item.number}</span>
+    <span class="tile-state">${isSelected?"ĐANG CHƠI":(item.used?"ĐÃ DÙNG":"CHỌN Ô NÀY")}</span>
+   </button>
+  </article>`;
  }).join("");
+ const modal=$("#questionModal");
+ if(!selected||modalHiddenFor===active.number){
+  modal.classList.add("hidden");modal.setAttribute("aria-hidden","true");return;
+ }
+ const answered=!!active.answerVisible;
+ modal.dataset.stage=answered?"answer":"question";
+ $("#revealNumber").textContent=`THỬ THÁCH · Ô SỐ ${active.number}`;
+ $("#revealStatus").textContent=answered?"ĐÁP ÁN ĐÃ MỞ":"CÂU HỎI";
+ $("#revealQuestion").innerHTML=content(active.question);
+ $("#revealAnswer").innerHTML=answered?`<strong>ĐÁP ÁN CHÍNH XÁC</strong>${content(active.answer)}${active.scoreAwarded?'<div class="score-awarded">✓ ĐÃ TÍNH ĐIỂM +20</div>':`<div class="award-actions"><span>ĐỘI NÀO TRẢ LỜI ĐÚNG?</span>${d.teams.map((team,index)=>`<button class="award-btn team-color-${index%6}" data-action="award-team" data-team="${index}" data-number="${active.number}">🏆 ${esc(team.name)} +20</button>`).join("")}</div>`}`:"";
+ $("#revealAnswer").classList.toggle("hidden",!answered);
+ $("#revealAnswerBtn").classList.toggle("hidden",answered);
+ modal.classList.remove("hidden");modal.setAttribute("aria-hidden","false");
 }
-document.addEventListener("click",e=>{const b=e.target.closest("[data-action]");if(!b||b.disabled)return;playerAction(b.dataset.action,Number(b.dataset.number),b.dataset.team===undefined?undefined:Number(b.dataset.team));});
+document.addEventListener("click",e=>{
+ if(e.target.closest("#questionModalClose")||e.target.id==="questionModal"){closeQuestionModal();return;}
+ const b=e.target.closest("[data-action]");if(!b||b.disabled)return;
+ const action=b.dataset.action;
+ if(action==="open-modal"){openQuestionModal();return;}
+ playerAction(action,Number(b.dataset.number),b.dataset.team===undefined?undefined:Number(b.dataset.team));
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#questionModal").classList.contains("hidden"))closeQuestionModal();});
+$("#revealAnswerBtn").addEventListener("click",()=>{const n=currentData?.activeQuestion;if(n)playerAction("reveal-answer",Number(n));});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)load(true);});
 load();setInterval(load,POLL_INTERVAL);
