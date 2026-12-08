@@ -226,6 +226,7 @@ app.post("/api/games/:id/control", adminOnly, async (req, res) => {
     const number = Number(req.body?.number), action = clean(req.body?.action, 30);
     if (!Number.isInteger(number) || number < 1 || number > 24) return fail(res, 400, "Ô không hợp lệ.");
     const d = g.data, q = d.questions[number - 1];
+    if (d.finishedAt) return fail(res, 409, "Trò chơi đã kết thúc. Hãy bắt đầu ván mới để tiếp tục.");
     if (action === "show-question") { d.activeQuestion = number; q.questionVisible = true; q.answerVisible = false; }
     else if (action === "show-answer") { d.activeQuestion = number; q.questionVisible = true; q.answerVisible = true; }
     else if (action === "mark-used") { q.used = !q.used; }
@@ -239,6 +240,7 @@ app.post("/api/games/:id/player-action", rateLimit({ windowMs: 10 * 1000, limit:
   try {
     const g = await getGame(req.params.id); if (!g) return fail(res, 404, "Không tìm thấy trò chơi.");
     const d = g.data, action = clean(req.body?.action, 30);
+    if (d.finishedAt) return fail(res, 409, "Trò chơi đã kết thúc.");
     const number = Number(req.body?.number);
     if (!Number.isInteger(number) || number < 1 || number > 24) return fail(res, 400, "Ô không hợp lệ.");
     const q = d.questions[number - 1];
@@ -251,27 +253,37 @@ app.post("/api/games/:id/player-action", rateLimit({ windowMs: 10 * 1000, limit:
       if (q.answerVisible) return fail(res, 409, "Đáp án đã được hiển thị.");
       q.answerVisible = true;
     } else if (action === "award-team") {
-      const rule = q.scoreRule || { mode: "add", target: "selected", targetTeam: 0, points: 20 };
-      const subtract = rule.mode === "subtract";
-      const team = req.body?.team === undefined ? null : Number(req.body.team);
-      if (d.activeQuestion !== number || !q.questionVisible) return fail(res, 409, "Ô này không còn được chọn.");
-      if (playModeOf(q) !== "score" && !q.answerVisible) return fail(res, 409, "Hãy hiển thị đáp án trước khi tính điểm.");
-      if (q.scoreAwarded) return fail(res, 409, "Ô này đã được tính điểm.");
-      if (!subtract && (!Number.isInteger(team) || team < 0 || team >= d.teams.length)) return fail(res, 400, "Đội không tồn tại trong trò chơi.");
-      const targetTeam = subtract ? Number(rule.targetTeam ?? 0) : team;
-      if (!Number.isInteger(targetTeam) || targetTeam < 0 || targetTeam >= d.teams.length) return fail(res, 400, "Đội bị trừ điểm không hợp lệ.");
-      const points = Math.max(1, Math.min(1000, Number(rule.points) || 20));
-      const delta = subtract ? -points : points;
-      d.teams[targetTeam].score += delta; q.scoreAwarded = true; q.used = true;
-      d.scoreHistory = [...(d.scoreHistory || []), {
-        id: crypto.randomUUID(), team: targetTeam, teamName: d.teams[targetTeam].name,
-        responderTeam: subtract ? null : team, responderTeamName: subtract ? null : d.teams[team].name, delta,
-        reason: subtract ? `Đội ${d.teams[targetTeam].name} bị trừ ${points} điểm · ô ${number}` : `Đội ${d.teams[team].name} được cộng ${points} điểm · ô ${number}`,
-        at: new Date().toISOString()
-      }].slice(-500);
-      q.questionVisible = false; q.answerVisible = false; d.activeQuestion = null;
+      return fail(res, 403, "Chỉ MC/Admin mới được xác nhận tính điểm.");
     } else return fail(res, 400, "Thao tác không hợp lệ.");
     await updateGame(g.id, d); res.json({ ok: true, scoreAwarded: !!q.scoreAwarded, teams: d.teams });
+  } catch (e) { fail(res, 400, e.message); }
+});
+app.post("/api/games/:id/award", adminOnly, async (req, res) => {
+  try {
+    const g = await getGame(req.params.id); if (!g) return fail(res, 404, "Không tìm thấy trò chơi.");
+    const d = g.data, number = Number(req.body?.number);
+    if (d.finishedAt) return fail(res, 409, "Trò chơi đã kết thúc. Hãy bắt đầu ván mới để tiếp tục.");
+    if (!Number.isInteger(number) || number < 1 || number > 24) return fail(res, 400, "Ô không hợp lệ.");
+    const q = d.questions[number - 1];
+    if (d.activeQuestion !== number || !q.questionVisible) return fail(res, 409, "Ô này không còn được chọn.");
+    if (playModeOf(q) !== "score" && !q.answerVisible) return fail(res, 409, "MC cần hiển thị đáp án trước khi chấm điểm.");
+    if (q.scoreAwarded || q.used) return fail(res, 409, "Ô này đã được tính điểm hoặc đã sử dụng.");
+    const rule = q.scoreRule || { mode: "add", target: "selected", targetTeam: 0, points: 20 };
+    const subtract = rule.mode === "subtract";
+    const team = subtract ? Number(rule.targetTeam ?? 0) : Number(req.body?.team);
+    if (!Number.isInteger(team) || team < 0 || team >= d.teams.length) return fail(res, 400, "Đội tính điểm không hợp lệ.");
+    const points = Math.max(1, Math.min(1000, Number(rule.points) || 20));
+    const delta = subtract ? -points : points;
+    d.teams[team].score += delta; q.scoreAwarded = true; q.used = true;
+    d.scoreHistory = [...(d.scoreHistory || []), {
+      id: crypto.randomUUID(), team, teamName: d.teams[team].name, delta,
+      questionNumber: number, questionPlayMode: playModeOf(q),
+      reason: subtract ? `MC xác nhận: Đội ${d.teams[team].name} bị trừ ${points} điểm · ô ${number}` : `MC xác nhận: Đội ${d.teams[team].name} được cộng ${points} điểm · ô ${number}`,
+      actor: "MC/Admin", at: new Date().toISOString()
+    }].slice(-500);
+    q.questionVisible = false; q.answerVisible = false; d.activeQuestion = null;
+    await updateGame(g.id, d);
+    res.json({ ok: true, teams: d.teams, history: d.scoreHistory });
   } catch (e) { fail(res, 400, e.message); }
 });
 app.post("/api/games/:id/score", adminOnly, async (req, res) => {
@@ -281,6 +293,7 @@ app.post("/api/games/:id/score", adminOnly, async (req, res) => {
     if (!Number.isInteger(team) || team < 0 || team >= g.data.teams.length || !Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 1000)
       return fail(res, 400, "Đội hoặc số điểm không hợp lệ.");
     const d = g.data;
+    if (d.finishedAt) return fail(res, 409, "Trò chơi đã kết thúc. Hãy bắt đầu ván mới để tiếp tục.");
     if (!d.teams[team]) return fail(res, 400, "Đội không tồn tại trong trò chơi.");
     d.teams[team].score += delta;
     d.scoreHistory = [...(d.scoreHistory || []), {
@@ -293,20 +306,47 @@ app.post("/api/games/:id/score", adminOnly, async (req, res) => {
 app.post("/api/games/:id/undo-score", adminOnly, async (req, res) => {
   try {
     const g = await getGame(req.params.id); if (!g) return fail(res, 404, "Không tìm thấy trò chơi.");
-    const d = g.data; const last = d.scoreHistory?.pop();
+    const d = g.data;
+    if (d.finishedAt) return fail(res, 409, "Trò chơi đã chốt kết quả. Hãy bắt đầu ván mới trước khi điều chỉnh điểm.");
+    const last = d.scoreHistory?.pop();
     if (!last) return fail(res, 400, "Chưa có thao tác điểm để hoàn tác.");
+    if (!d.teams[last.team]) return fail(res, 409, "Không thể hoàn tác vì đội trong lịch sử không còn tồn tại.");
     d.teams[last.team].score -= last.delta;
-    await updateGame(g.id, d); res.json({ ok: true });
+    if (Number.isInteger(last.questionNumber) && last.questionNumber >= 1 && last.questionNumber <= 24) {
+      const q = d.questions[last.questionNumber - 1];
+      q.scoreAwarded = false; q.used = false;
+      q.questionVisible = true; q.answerVisible = playModeOf(q) !== "score";
+      d.activeQuestion = last.questionNumber;
+    }
+    await updateGame(g.id, d); res.json({ ok: true, undone: last, teams: d.teams });
+  } catch (e) { fail(res, 400, e.message); }
+});
+app.post("/api/games/:id/finish", adminOnly, async (req, res) => {
+  try {
+    const g = await getGame(req.params.id); if (!g) return fail(res, 404, "Không tìm thấy trò chơi.");
+    const d = g.data;
+    if (d.finishedAt) return fail(res, 409, "Trò chơi đã được kết thúc.");
+    const sorted = d.teams.map(t => ({ name: t.name, score: t.score })).sort((a, b) => b.score - a.score);
+    const ranking = sorted.map((team, index, all) => ({
+      rank: index > 0 && team.score === all[index - 1].score ? all[index - 1].rank : index + 1,
+      name: team.name, score: team.score
+    }));
+    const endedAt = new Date().toISOString();
+    d.finishedAt = endedAt; d.finalRanking = ranking;
+    d.rounds = [...(d.rounds || []), { endedAt, scores: d.teams.map(t => ({ name: t.name, score: t.score })), ranking, finished: true }].slice(-100);
+    d.activeQuestion = null;
+    d.questions.forEach(q => { q.questionVisible = false; q.answerVisible = false; });
+    await updateGame(g.id, d); res.json({ ok: true, ranking, finishedAt: endedAt });
   } catch (e) { fail(res, 400, e.message); }
 });
 app.post("/api/games/:id/new-round", adminOnly, async (req, res) => {
   try {
     const g = await getGame(req.params.id); if (!g) return fail(res, 404, "Không tìm thấy trò chơi.");
     const d = g.data;
-    d.rounds = [...(d.rounds || []), { endedAt: new Date().toISOString(), scores: d.teams.map(t => ({ name: t.name, score: t.score })) }].slice(-100);
+    if (!d.finishedAt) d.rounds = [...(d.rounds || []), { endedAt: new Date().toISOString(), scores: d.teams.map(t => ({ name: t.name, score: t.score })) }].slice(-100);
     d.teams.forEach(t => t.score = 0);
     d.questions.forEach(q => { q.used = false; q.questionVisible = false; q.answerVisible = false; q.scoreAwarded = false; });
-    d.activeQuestion = null; d.scoreHistory = [];
+    d.activeQuestion = null; d.scoreHistory = []; d.finishedAt = null; d.finalRanking = null;
     await updateGame(g.id, d); res.json({ ok: true });
   } catch (e) { fail(res, 400, e.message); }
 });
