@@ -1,0 +1,108 @@
+const $ = s => document.querySelector(s);
+const state = { game: null, gameId: null, selected: null, editorTypes: {question:"text",answer:"text"}, pendingFiles: {}, previews: {} };
+const toast = (msg, bad=false) => { const el=$("#toast"); el.textContent=msg; el.style.background=bad?"#4a202d":"#183c3b"; el.classList.add("show"); setTimeout(()=>el.classList.remove("show"),3000); };
+async function api(url, options={}) {
+  const res=await fetch(url,{credentials:"same-origin",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok) throw new Error(data.error||"Có lỗi xảy ra.");
+  return data;
+}
+const post=(url,body={})=>api(url,{method:"POST",body:JSON.stringify(body)});
+const put=(url,body={})=>api(url,{method:"PUT",body:JSON.stringify(body)});
+function showAdmin(){ $("#loginView").classList.add("hidden"); $("#adminView").classList.remove("hidden"); }
+function showLogin(){ $("#adminView").classList.add("hidden"); $("#loginView").classList.remove("hidden"); }
+async function boot(){
+  try { await api("/api/auth/me"); showAdmin(); await loadGames(); }
+  catch { showLogin(); }
+}
+$("#loginForm").addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(e.target);try{await post("/api/auth/login",{username:fd.get("username"),password:fd.get("password")});showAdmin();await loadGames();}catch(err){toast(err.message,true);}});
+$("#logoutBtn").onclick=async()=>{await post("/api/auth/logout");showLogin();};
+async function loadGames(){
+  try{const games=await api("/api/games");$("#editor").classList.add("hidden");$("#gameList").classList.remove("hidden");
+  $("#gameList").innerHTML=games.map(g=>`<article class="game-card"><p class="eyebrow">SAVED GAME</p><h3>${esc(g.name)}</h3><p class="muted tiny">Cập nhật: ${new Date(g.updated_at).toLocaleString("vi-VN")}</p><div class="actions"><button class="btn primary" data-open="${g.id}">Mở quản lý</button><button class="btn" data-duplicate="${g.id}">Nhân bản</button><button class="btn" data-delete="${g.id}">Xóa</button></div></article>`).join("")||'<p class="muted">Chưa có trò chơi. Hãy tạo bộ câu hỏi đầu tiên.</p>';
+  document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openGame(b.dataset.open));
+  document.querySelectorAll("[data-duplicate]").forEach(b=>b.onclick=()=>duplicate(b.dataset.duplicate));
+  document.querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>deleteGame(b.dataset.delete));
+  }catch(e){toast(e.message,true);}
+}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+$("#createGame").onclick=async()=>{const name=prompt("Tên bộ trò chơi:","Party Game mới");if(name===null)return;try{const g=await post("/api/games",{name});await openGame(g.id);}catch(e){toast(e.message,true);}};
+async function openGame(id){
+  try{const g=await api(`/api/games/${id}/admin`);state.game=g.data;state.gameId=id;state.selected=null;
+    $("#gameList").classList.add("hidden");$("#editor").classList.remove("hidden");renderEditor();
+  }catch(e){toast(e.message,true);}
+}
+function renderEditor(){
+  const d=state.game;$("#gameName").value=d.name;$("#gameTitle").textContent=d.name;
+  $("#teamsEditor").innerHTML=d.teams.map((t,i)=>`<label>Đội ${i+1}<input data-team="${i}" value="${esc(t.name)}" maxlength="40"></label>`).join("");
+  $("#tiles").innerHTML=d.questions.map(q=>`<button class="tile ${q.used?"used":""} ${state.selected===q.number?"selected":""}" data-tile="${q.number}">${q.number}<span class="tile-state">${q.used?"ĐÃ DÙNG":"CHƯA MỞ"}</span></button>`).join("");
+  document.querySelectorAll("[data-tile]").forEach(b=>b.onclick=()=>editTile(Number(b.dataset.tile)));
+  renderScores();
+}
+function editTile(n){
+  state.selected=n;const q=state.game.questions[n-1];$("#questionEditor").classList.remove("hidden");$("#tileHeading").textContent=`Ô số ${n}`;
+  for(const k of ["question","answer"]){state.editorTypes[k]=q[k].type;state.pendingFiles[k]=null;state.previews[k]=null;
+    $(`#${k}Text`).value=q[k].type==="text"?q[k].text||"":"";$(`#${k}Text`).classList.toggle("hidden",q[k].type!=="text");
+    $(`#${k}ImageArea`).classList.toggle("hidden",q[k].type!=="image");
+    const img=$(`#${k}Preview`);if(q[k].type==="image"&&q[k].url){img.src=q[k].url;img.classList.remove("hidden");}else img.classList.add("hidden");
+    document.querySelectorAll(`[data-kind="${k}"]`).forEach(b=>b.classList.toggle("active",b.dataset.type===q[k].type));
+  }
+  $("#tiles").querySelectorAll(".tile").forEach(b=>b.classList.toggle("selected",Number(b.dataset.tile)===n));
+  $("#questionEditor").scrollIntoView({behavior:"smooth",block:"start"});
+}
+document.querySelectorAll(".type-switch button").forEach(b=>b.onclick=()=>{
+  const k=b.dataset.kind,t=b.dataset.type;state.editorTypes[k]=t;
+  document.querySelectorAll(`[data-kind="${k}"]`).forEach(x=>x.classList.toggle("active",x===b));
+  $(`#${k}Text`).classList.toggle("hidden",t!=="text");$(`#${k}ImageArea`).classList.toggle("hidden",t!=="image");
+});
+for(const k of ["question","answer"]){$(`#${k}File`).onchange=e=>{
+  const file=e.target.files[0];if(!file)return;if(file.size>8*1024*1024){toast("Ảnh tối đa 8 MB.",true);e.target.value="";return;}
+  state.pendingFiles[k]=file;const url=URL.createObjectURL(file);state.previews[k]=url;$(`#${k}Preview`).src=url;$(`#${k}Preview`).classList.remove("hidden");
+};}
+async function fileToData(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});}
+async function uploadPending(k){
+  const f=state.pendingFiles[k];if(!f)return null;
+  const result=await post(`/api/games/${state.gameId}/image`,{dataUrl:await fileToData(f),label:`${state.selected}-${k}`});
+  return result;
+}
+$("#saveTile").onclick=async()=>{
+  const q=state.game.questions[state.selected-1];
+  try{
+    for(const k of ["question","answer"]){
+      if(state.editorTypes[k]==="text")q[k]={type:"text",text:$(`#${k}Text`).value};
+      else if(state.pendingFiles[k]){const up=await uploadPending(k);q[k]={type:"image",url:up.url,path:up.path};}
+      else if(q[k].type!=="image"||!q[k].url)throw new Error(`Vui lòng chọn ảnh cho ${k==="question"?"câu hỏi":"đáp án"}.`);
+    }
+    await saveGame();state.pendingFiles={};toast(`Đã lưu ô ${state.selected}.`);renderEditor();editTile(state.selected);
+  }catch(e){toast(e.message,true);}
+};
+$("#closeQuestion").onclick=()=>$("#questionEditor").classList.add("hidden");
+async function controlTile(action){
+  if(!state.selected)return;
+  try{await post(`/api/games/${state.gameId}/control`,{number:state.selected,action});await refreshGame();editTile(state.selected);toast("Đã cập nhật trạng thái ô.");}
+  catch(e){toast(e.message,true);}
+}
+$("#showQuestion").onclick=()=>controlTile("show-question");
+$("#showAnswer").onclick=()=>controlTile("show-answer");
+$("#markUsed").onclick=()=>controlTile("mark-used");
+async function saveGame(){
+  state.game.name=$("#gameName").value.trim()||"Party Game 24";
+  document.querySelectorAll("[data-team]").forEach(i=>state.game.teams[Number(i.dataset.team)].name=i.value.trim()||`Đội ${Number(i.dataset.team)+1}`);
+  await put(`/api/games/${state.gameId}`,{data:state.game});$("#saveStatus").textContent=`Đã lưu ${new Date().toLocaleTimeString("vi-VN")}`;
+}
+$("#saveAll").onclick=async()=>{try{await saveGame();renderEditor();toast("Đã lưu toàn bộ trò chơi.");}catch(e){toast(e.message,true);}};
+$("#backList").onclick=loadGames;
+$("#copyLink").onclick=async()=>{const url=`${location.origin}/play/${state.gameId}`;try{await navigator.clipboard.writeText(url);toast("Đã copy link người chơi.");}catch{prompt("Copy link này:",url);}};
+async function duplicate(id){const name=prompt("Tên bản sao:");if(name===null)return;try{const g=await post(`/api/games/${id}/duplicate`,{name});toast("Đã nhân bản trò chơi.");await openGame(g.id);}catch(e){toast(e.message,true);}}
+async function deleteGame(id){if(!confirm("Xóa trò chơi này? Thao tác không thể hoàn tác."))return;try{await api(`/api/games/${id}`,{method:"DELETE"});toast("Đã xóa trò chơi.");loadGames();}catch(e){toast(e.message,true);}}
+$("#newRound").onclick=async()=>{if(!confirm("Bắt đầu ván mới? Điểm và trạng thái ô sẽ được đặt lại, kết quả ván trước được lưu."))return;try{await post(`/api/games/${state.gameId}/new-round`);await openGame(state.gameId);toast("Đã bắt đầu ván mới.");}catch(e){toast(e.message,true);}};
+function renderScores(){
+ const d=state.game;$("#scoreControls").innerHTML=d.teams.map((t,i)=>`<div class="score-team"><strong>${esc(t.name)}</strong><div class="score">${t.score}</div><div class="actions"><button class="btn" data-score="${i}" data-delta="20">+20 Đúng</button><button class="btn" data-score="${i}" data-delta="-10">−10 Sai</button><button class="btn" data-score="${i}" data-delta="10">+10</button><button class="btn" data-score="${i}" data-delta="-10">−10</button></div></div>`).join("");
+ document.querySelectorAll("[data-score]").forEach(b=>b.onclick=async()=>{const i=Number(b.dataset.score),delta=Number(b.dataset.delta);try{await post(`/api/games/${state.gameId}/score`,{team:i,delta,reason:delta===20?"Trả lời đúng":delta===-10?"Trả lời sai":"MC điều chỉnh"});await refreshGame();toast("Đã cập nhật điểm.");}catch(e){toast(e.message,true);}});
+ $("#history").innerHTML=(d.scoreHistory||[]).slice().reverse().map(h=>`<div class="history-row"><span>${esc(h.teamName)} · ${esc(h.reason)}</span><b style="color:${h.delta>0?"var(--cyan)":"var(--red)"}">${h.delta>0?"+":""}${h.delta}</b></div>`).join("")||'<p class="muted tiny">Chưa có lịch sử điểm.</p>';
+}
+async function refreshGame(){const g=await api(`/api/games/${state.gameId}/admin`);state.game=g.data;renderEditor();}
+$("#undoScore").onclick=async()=>{if(!confirm("Hoàn tác thao tác cộng/trừ điểm gần nhất?"))return;try{await post(`/api/games/${state.gameId}/undo-score`);await refreshGame();toast("Đã hoàn tác.");}catch(e){toast(e.message,true);}};
+$("#exportBtn").onclick=()=>{location.href=`/api/games/${state.gameId}/export`;};
+$("#importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!confirm("Khôi phục từ file JSON và ghi đè toàn bộ dữ liệu trò chơi hiện tại?")){e.target.value="";return;}try{const backup=JSON.parse(await f.text());await post(`/api/games/${state.gameId}/import`,{backup});await openGame(state.gameId);toast("Đã khôi phục dữ liệu và ảnh.");}catch(err){toast(err.message,true);}e.target.value="";};
+boot();
