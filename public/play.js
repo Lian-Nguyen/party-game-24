@@ -27,14 +27,12 @@ function openQuestionModal(){
 function scoringControls(d,active){
  const rule=active.scoreRule||{mode:"add",target:"selected",targetTeam:0,points:20};
  const points=Math.max(1,Number(rule.points)||20),subtract=rule.mode==="subtract";
- if(active.scoreAwarded)return '<div class="score-awarded">✓ ĐÃ TÍNH ĐIỂM · Ô ĐÃ ĐƯỢC KHÓA</div>';
+ if(active.scoreAwarded)return '<div class="score-awarded">✓ MC ĐÃ XÁC NHẬN TÍNH ĐIỂM</div>';
  if(subtract){
   const target=d.teams[Number(rule.targetTeam)||0];
-  if(!target)return '<div class="score-awarded">Không xác định được đội bị trừ điểm.</div>';
-  return `<div class="award-actions"><span class="score-result-summary">ĐỘI ${esc(target.name)} BỊ TRỪ ${points} ĐIỂM</span><button class="award-btn team-color-${Number(rule.targetTeam)%6}" data-action="award-team" data-number="${active.number}">XÁC NHẬN · TRỪ ĐIỂM ĐỘI ${esc(target.name)}</button></div>`;
+  return `<div class="score-actions-readonly"><span class="score-result-summary">ĐỘI ${esc(target?.name||"được chọn")} SẼ BỊ TRỪ ${points} ĐIỂM</span><p>MC/Admin sẽ xác nhận kết quả trên màn hình quản trị</p></div>`;
  }
- const buttons=d.teams.map((team,index)=>`<button class="award-btn team-color-${index%6}" data-action="award-team" data-team="${index}" data-number="${active.number}">🏆 ĐỘI ${esc(team.name)} ĐƯỢC CỘNG ${points} ĐIỂM</button>`).join("");
- return `<div class="award-actions"><span>CHỌN ĐỘI ĐƯỢC CỘNG ĐIỂM</span>${buttons}</div>`;
+ return `<div class="score-actions-readonly"><span class="score-result-summary">ĐỘI ĐƯỢC MC CHỌN SẼ ĐƯỢC CỘNG ${points} ĐIỂM</span><p>MC/Admin sẽ chọn đội và xác nhận điểm trên màn hình quản trị</p></div>`;
 }
 function render(d){
  currentData=d;$("#playName").textContent=d.name;
