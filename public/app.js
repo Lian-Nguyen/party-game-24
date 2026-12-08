@@ -36,13 +36,15 @@ function renderEditor(){
   const d=state.game;$("#gameName").value=d.name;$("#gameTitle").textContent=d.name;
   $("#teamsEditor").innerHTML=d.teams.map((t,i)=>`<label class="team-editor-row"><span>ĐỘI ${i+1}</span><div class="team-editor-fields"><input data-team-input="${i}" value="${esc(t.name)}" maxlength="40" aria-label="Tên đội ${i+1}">${d.teams.length>2?`<button type="button" class="btn ghost team-remove" data-remove-team="${i}" aria-label="Xóa đội ${i+1}">×</button>`:""}</div></label>`).join("");
   $("#addTeam").disabled=d.teams.length>=8;
-  document.querySelectorAll("[data-remove-team]").forEach(b=>b.onclick=()=>{const i=Number(b.dataset.removeTeam);if(state.game.teams.length<=2)return;state.game.teams.splice(i,1);renderEditor();});
+  document.querySelectorAll("[data-remove-team]").forEach(b=>b.onclick=()=>{syncTeamNames();const i=Number(b.dataset.removeTeam);if(state.game.teams.length<=2)return;state.game.teams.splice(i,1);state.game.scoreHistory=(state.game.scoreHistory||[]).filter(h=>h.team!==i).map(h=>({...h,team:h.team>i?h.team-1:h.team,teamName:state.game.teams[h.team>i?h.team-1:h.team]?.name||h.teamName}));renderEditor();});
 
   $("#tiles").innerHTML=d.questions.map(q=>`<button class="tile ${q.used?"used":""} ${state.selected===q.number?"selected":""}" data-tile="${q.number}">${q.number}<span class="tile-state">${q.used?"ĐÃ DÙNG":"CHƯA MỞ"}</span></button>`).join("");
   document.querySelectorAll("[data-tile]").forEach(b=>b.onclick=()=>editTile(Number(b.dataset.tile)));
   renderScores();
 }
-$("#addTeam").onclick=()=>{if(state.game.teams.length>=8)return toast("Tối đa 8 đội.",true);state.game.teams.push({name:`Đội ${state.game.teams.length+1}`,score:0});renderEditor();};
+function syncTeamNames(){document.querySelectorAll("[data-team-input]").forEach(input=>{const team=state.game.teams[Number(input.dataset.teamInput)];if(team)team.name=input.value.trim()||team.name;});}
+$("#addTeam").onclick=()=>{syncTeamNames();if(state.game.teams.length>=8)return toast("Tối đa 8 đội.",true);state.game.teams.push({name:`Đội ${state.game.teams.length+1}`,score:0});renderEditor();};
+
 
 function editTile(n){
   state.selected=n;const q=state.game.questions[n-1];$("#questionEditor").classList.remove("hidden");$("#tileHeading").textContent=`Ô số ${n}`;
