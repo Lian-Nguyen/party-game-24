@@ -34,11 +34,18 @@ async function openGame(id){
 }
 function renderEditor(){
   const d=state.game;$("#gameName").value=d.name;$("#gameTitle").textContent=d.name;
-  $("#teamsEditor").innerHTML=d.teams.map((t,i)=>`<label>Đội ${i+1}<input data-team="${i}" value="${esc(t.name)}" maxlength="40"></label>`).join("");
+  $("#teamsEditor").innerHTML=d.teams.map((t,i)=>`<label class="team-editor-row"><span>ĐỘI ${i+1}</span><div class="team-editor-fields"><input data-team-input="${i}" value="${esc(t.name)}" maxlength="40" aria-label="Tên đội ${i+1}">${d.teams.length>2?`<button type="button" class="btn ghost team-remove" data-remove-team="${i}" aria-label="Xóa đội ${i+1}">×</button>`:""}</div></label>`).join("");
+  $("#addTeam").disabled=d.teams.length>=8;
+  document.querySelectorAll("[data-remove-team]").forEach(b=>b.onclick=()=>{syncTeamNames();const i=Number(b.dataset.removeTeam);if(state.game.teams.length<=2)return;state.game.teams.splice(i,1);state.game.scoreHistory=(state.game.scoreHistory||[]).filter(h=>h.team!==i).map(h=>({...h,team:h.team>i?h.team-1:h.team,teamName:state.game.teams[h.team>i?h.team-1:h.team]?.name||h.teamName}));renderEditor();});
+
   $("#tiles").innerHTML=d.questions.map(q=>`<button class="tile ${q.used?"used":""} ${state.selected===q.number?"selected":""}" data-tile="${q.number}">${q.number}<span class="tile-state">${q.used?"ĐÃ DÙNG":"CHƯA MỞ"}</span></button>`).join("");
   document.querySelectorAll("[data-tile]").forEach(b=>b.onclick=()=>editTile(Number(b.dataset.tile)));
   renderScores();
 }
+function syncTeamNames(){document.querySelectorAll("[data-team-input]").forEach(input=>{const team=state.game.teams[Number(input.dataset.teamInput)];if(team)team.name=input.value.trim()||team.name;});}
+$("#addTeam").onclick=()=>{syncTeamNames();if(state.game.teams.length>=8)return toast("Tối đa 8 đội.",true);state.game.teams.push({name:`Đội ${state.game.teams.length+1}`,score:0});renderEditor();};
+
+
 function editTile(n){
   state.selected=n;const q=state.game.questions[n-1];$("#questionEditor").classList.remove("hidden");$("#tileHeading").textContent=`Ô số ${n}`;
   for(const k of ["question","answer"]){state.editorTypes[k]=q[k].type;state.pendingFiles[k]=null;state.previews[k]=null;
@@ -88,7 +95,8 @@ $("#hideQuestion").onclick=()=>controlTile("close");
 $("#markUsed").onclick=()=>controlTile("mark-used");
 async function saveGame(){
   state.game.name=$("#gameName").value.trim()||"Party Game 24";
-  document.querySelectorAll("[data-team]").forEach(i=>state.game.teams[Number(i.dataset.team)].name=i.value.trim()||`Đội ${Number(i.dataset.team)+1}`);
+  document.querySelectorAll("[data-team-input]").forEach(i=>state.game.teams[Number(i.dataset.teamInput)].name=i.value.trim()||`Đội ${Number(i.dataset.teamInput)+1}`);
+  if(state.game.teams.length<2||state.game.teams.length>8)throw new Error("Mỗi trò chơi cần từ 2 đến 8 đội.");
   await put(`/api/games/${state.gameId}`,{data:state.game});$("#saveStatus").textContent=`Đã lưu ${new Date().toLocaleTimeString("vi-VN")}`;
 }
 $("#saveAll").onclick=async()=>{try{await saveGame();renderEditor();toast("Đã lưu toàn bộ trò chơi.");}catch(e){toast(e.message,true);}};

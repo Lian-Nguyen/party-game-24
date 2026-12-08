@@ -119,36 +119,3 @@
 @keyframes tileExpand{from{opacity:.7;transform:translateY(7px)}to{opacity:1;transform:none}}
 @media(max-width:760px){.play-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.tile-pick{min-height:80px;padding:10px}.tile-card.selected .tile-pick{padding:12px 14px 6px}.inline-question,.inline-answer{font-size:clamp(19px,4.8vw,27px)}.award-btn{flex:1;min-width:130px;padding:13px 10px}}
 @media(max-width:420px){.play-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.tile-pick{min-height:72px}.inline-challenge{padding:4px 10px 20px}}
-
-
-/* Player inline quiz layout */
-.play-container{max-width:1320px}
-.play-tiles{grid-template-columns:repeat(6,minmax(0,1fr));align-items:start}
-.tile-card{min-width:0;overflow:hidden;border:1px solid #3b4c70;border-radius:15px;background:linear-gradient(145deg,#202e4d,#121d35);box-shadow:0 7px 18px #0002;transition:border-color .2s,box-shadow .2s,transform .2s}
-.tile-card.selected{grid-column:1/-1;border-color:var(--gold);background:linear-gradient(145deg,#1b2d4c,#111c32);box-shadow:0 0 0 2px #ffc85725,0 15px 45px #0003;animation:tileExpand .28s ease}
-.tile-pick{width:100%;min-height:104px;border:0;background:transparent;color:var(--text);padding:12px;text-align:left;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;cursor:pointer}
-.tile-pick:disabled{cursor:not-allowed;opacity:.6}
-.tile-number{font-size:clamp(24px,3vw,36px);font-weight:900;line-height:1;color:var(--text)}
-.tile-state{font-size:9px;letter-spacing:1px;color:#a6b5d2;margin-top:7px}
-.tile-card.selected .tile-pick{min-height:0;padding:14px 20px 8px;flex-direction:row;align-items:center;justify-content:space-between}
-.tile-card.selected .tile-number{color:var(--gold)}
-.inline-challenge{padding:4px clamp(14px,3vw,30px) 26px}
-.inline-question-label,.inline-answer-label{font-size:11px;letter-spacing:2px;font-weight:900;color:var(--cyan);margin:12px 0}
-.inline-question,.inline-answer{font-size:clamp(20px,3vw,34px);font-weight:800;line-height:1.5;overflow-wrap:anywhere;text-align:center}
-.inline-answer{border-top:1px solid #ffffff20;margin-top:22px;padding-top:18px;color:#7bf0dc}
-.inline-answer-label{color:var(--gold);text-align:left}
-.inline-media{display:block;max-width:min(100%,620px);max-height:48vh;object-fit:contain;margin:10px auto;border-radius:14px;box-shadow:0 12px 40px #0004}
-.inline-text{white-space:normal}
-.reveal-answer-btn{display:flex;align-items:center;justify-content:center;gap:14px;margin:24px auto 0;padding:14px 24px;border:1px solid #54d6d088;border-radius:13px;background:linear-gradient(135deg,#17665f,#164b55);color:#efffff;font-size:14px;font-weight:900;letter-spacing:1px;cursor:pointer;box-shadow:0 8px 24px #0003;transition:.2s}
-.reveal-answer-btn:hover,.award-btn:hover{transform:translateY(-2px);filter:brightness(1.12)}
-.reveal-answer-btn span{font-size:20px}
-.award-actions{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;margin:24px auto 0}
-.award-actions>span{width:100%;text-align:center;font-size:11px;letter-spacing:1.5px;color:#a8b8d5;font-weight:800;margin-bottom:4px}
-.award-btn{border:0;border-radius:12px;padding:13px 20px;font-weight:900;font-size:14px;cursor:pointer;transition:.2s;box-shadow:0 8px 22px #0003}
-.team-one{background:linear-gradient(135deg,#ffc857,#e99b24);color:#251a08}
-.team-two{background:linear-gradient(135deg,#54d6d0,#269caa);color:#062b32}
-.score-awarded{margin:22px auto 0;text-align:center;color:#75efb0;font-weight:900;letter-spacing:1px;font-size:14px}
-.player-action-pending .inline-challenge{opacity:.72;pointer-events:none}
-@keyframes tileExpand{from{opacity:.7;transform:translateY(7px)}to{opacity:1;transform:none}}
-@media(max-width:760px){.play-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.tile-pick{min-height:80px;padding:10px}.tile-card.selected .tile-pick{padding:12px 14px 6px}.inline-question,.inline-answer{font-size:clamp(19px,4.8vw,27px)}.award-btn{flex:1;min-width:130px;padding:13px 10px}}
-@media(max-width:420px){.play-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.tile-pick{min-height:72px}.inline-challenge{padding:4px 10px 20px}}
