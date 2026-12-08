@@ -215,7 +215,7 @@ app.post("/api/games/:id/control", adminOnly, async (req, res) => {
     const number = Number(req.body?.number), action = clean(req.body?.action, 30);
     if (!Number.isInteger(number) || number < 1 || number > 24) return fail(res, 400, "Ô không hợp lệ.");
     const d = g.data, q = d.questions[number - 1];
-    if (action === "show-question") { d.activeQuestion = number; q.questionVisible = true; q.answerVisible = true; }
+    if (action === "show-question") { d.activeQuestion = number; q.questionVisible = true; q.answerVisible = false; }
     else if (action === "show-answer") { d.activeQuestion = number; q.questionVisible = true; q.answerVisible = true; }
     else if (action === "mark-used") { q.used = !q.used; }
     else if (action === "close") { q.questionVisible = false; q.answerVisible = false; if (d.activeQuestion === number) d.activeQuestion = null; }
@@ -234,7 +234,7 @@ app.post("/api/games/:id/player-action", rateLimit({ windowMs: 10 * 1000, limit:
     if (action === "select-question") {
       if (q.used) return fail(res, 409, "Ô này đã được sử dụng.");
       d.questions.forEach(item => { item.questionVisible = false; item.answerVisible = false; });
-      d.activeQuestion = number; q.questionVisible = true; q.answerVisible = false;
+      d.activeQuestion = number; q.questionVisible = true; q.answerVisible = true;
     } else if (action === "reveal-answer") {
       if (d.activeQuestion !== number || !q.questionVisible) return fail(res, 409, "Câu hỏi này không còn được chọn.");
       q.answerVisible = true;
