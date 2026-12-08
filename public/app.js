@@ -57,13 +57,17 @@ function editTile(n){
   const hasContent = item => item?.type === "image" ? !!item.url : !!String(item?.text || "").trim();
   $("#playMode").value=q.playMode||((hasContent(q.question)||hasContent(q.answer))?"qa":"score");
   document.querySelector(".qa-grid").classList.toggle("hidden",$("#playMode").value==="score");
-  const rule=q.scoreRule||{mode:"add",target:"selected",points:20};
-  $("#scoreRule").value=rule.mode==="subtract"?(rule.target==="previous"?"subtract-previous":"subtract-next"):"add";
+  const rule=q.scoreRule||{mode:"add",target:"selected",targetTeam:0,points:20};
+  $("#scoreRule").value=rule.mode==="subtract"?"subtract-fixed":"add";
+  $("#scoreTargetTeam").innerHTML=state.game.teams.map((team,index)=>`<option value="${index}">${esc(team.name)}</option>`).join("");
+  $("#scoreTargetTeam").value=String(Math.min(state.game.teams.length-1,Math.max(0,Number(rule.targetTeam)||0)));
+  $("#scoreTargetTeamWrap").classList.toggle("hidden",rule.mode!=="subtract");
   $("#scorePoints").value=rule.points||20;
   $("#tiles").querySelectorAll(".tile").forEach(b=>b.classList.toggle("selected",Number(b.dataset.tile)===n));
   $("#questionEditor").scrollIntoView({behavior:"smooth",block:"start"});
 }
 $("#playMode").onchange=()=>{$(".qa-grid").classList.toggle("hidden",$("#playMode").value==="score");};
+$("#scoreRule").onchange=()=>$("#scoreTargetTeamWrap").classList.toggle("hidden",$("#scoreRule").value!=="subtract-fixed");
 document.querySelectorAll(".type-switch button").forEach(b=>b.onclick=()=>{
   const k=b.dataset.kind,t=b.dataset.type;state.editorTypes[k]=t;
   document.querySelectorAll(`[data-kind="${k}"]`).forEach(x=>x.classList.toggle("active",x===b));
@@ -92,8 +96,8 @@ $("#saveTile").onclick=async()=>{
         if(!hasContent)throw new Error(`Vui lòng nhập ${k==="question"?"câu hỏi":"đáp án"}.`);
       }
     }
-    const scoringChoice=$("#scoreRule").value.split("-");
-    q.scoreRule={mode:scoringChoice[0]==="subtract"?"subtract":"add",target:scoringChoice[0]==="subtract"?scoringChoice[1]:"selected",points:Math.max(1,Math.min(1000,Math.round(Number($("#scorePoints").value)||20)))};
+    const subtract=$("#scoreRule").value==="subtract-fixed";
+    q.scoreRule={mode:subtract?"subtract":"add",target:subtract?"fixed":"selected",targetTeam:subtract?Number($("#scoreTargetTeam").value):0,points:Math.max(1,Math.min(1000,Math.round(Number($("#scorePoints").value)||20)))};
     await saveGame();state.pendingFiles={};toast(`Đã lưu ô ${state.selected}.`);renderEditor();editTile(state.selected);
   }catch(e){toast(e.message,true);}
 };
