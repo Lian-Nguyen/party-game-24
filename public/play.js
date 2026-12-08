@@ -50,12 +50,12 @@ function render(d){
  if(!selected||modalHiddenFor===active.number){
   modal.classList.add("hidden");modal.setAttribute("aria-hidden","true");return;
  }
- const answered=!!active.answerVisible;
- modal.dataset.stage=answered?"answer":"question";
+ const answered=true;
+ modal.dataset.stage="result";
  $("#revealNumber").textContent=`THỬ THÁCH · Ô SỐ ${active.number}`;
- $("#revealStatus").textContent=answered?"ĐÁP ÁN ĐÃ MỞ":"CÂU HỎI";
+ $("#revealStatus").textContent="KẾT QUẢ & TÍNH ĐIỂM";
  $("#revealQuestion").innerHTML=content(active.question);
- $("#revealQuestion").classList.toggle("hidden",answered);
+ $("#revealQuestion").classList.remove("hidden");
   const rule=active.scoreRule||{mode:"add",target:"selected",points:20};
   const points=Math.max(1,Number(rule.points)||20);
   const subtract=rule.mode==="subtract";
@@ -68,9 +68,8 @@ function render(d){
    const label=subtract?`Đội ${esc(team.name)} → ${validTarget?esc(targetTeam.name):"không có đội liền "+(direction<0?"trước":"sau")} ${delta}`:`${esc(team.name)} +${points}`;
    return `<button class="award-btn team-color-${index%6}" data-action="award-team" data-team="${index}" data-number="${active.number}" ${!validTarget?"disabled":""}>🏆 ${label}</button>`;
   }).join("");
-  $("#revealAnswer").innerHTML=answered?`<strong>ĐÁP ÁN CHÍNH XÁC</strong>${content(active.answer)}${active.scoreAwarded?'<div class="score-awarded">✓ ĐÃ TÍNH ĐIỂM</div>':`<div class="award-actions"><span>${subtract?"CHỌN ĐỘI TRẢ LỜI · ĐỘI LIỀN KỀ SẼ BỊ TRỪ ĐIỂM":"ĐỘI NÀO TRẢ LỜI ĐÚNG?"}</span>${awardButtons}</div>`}`:"";
- $("#revealAnswer").classList.toggle("hidden",!answered);
- $("#revealAnswerBtn").classList.toggle("hidden",answered);
+  $("#revealAnswer").innerHTML=`<strong>ĐÁP ÁN</strong>${content(active.answer)}${active.scoreAwarded?'<div class="score-awarded">✓ ĐÃ TÍNH ĐIỂM</div>':`<div class="award-actions"><span>${subtract?"CHỌN ĐỘI TRẢ LỜI · ĐỘI LIỀN KỀ SẼ BỊ TRỪ ĐIỂM":"CHỌN ĐỘI ĐƯỢC CỘNG ĐIỂM"}</span>${awardButtons}</div>`}`;
+ $("#revealAnswer").classList.remove("hidden");
  modal.classList.remove("hidden");modal.setAttribute("aria-hidden","false");
 }
 document.addEventListener("click",e=>{
@@ -81,6 +80,6 @@ document.addEventListener("click",e=>{
  playerAction(action,Number(b.dataset.number),b.dataset.team===undefined?undefined:Number(b.dataset.team));
 });
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#questionModal").classList.contains("hidden"))closeQuestionModal();});
-$("#revealAnswerBtn").addEventListener("click",()=>{const n=currentData?.activeQuestion;if(n)playerAction("reveal-answer",Number(n));});
+
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)load(true);});
 load();setInterval(load,POLL_INTERVAL);

@@ -2,7 +2,7 @@
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090e1c"><title>Party Game 24 · Sân chơi</title><link rel="stylesheet" href="/style.css"></head>
 <body class="play-body">
 <header class="play-header"><div class="brand">PARTY GAME <b>24</b></div><span class="live"><i></i><span id="connectionState">ĐANG KẾT NỐI</span></span></header>
-<main class="play-container"><div class="play-title"><p class="eyebrow">LET THE FUN BEGIN</p><h1 id="playName">Party Game 24</h1><p class="play-subtitle">Chọn một ô, trả lời câu hỏi và ghi điểm cho đội của bạn</p></div>
+<main class="play-container"><div class="play-title"><p class="eyebrow">LET THE FUN BEGIN</p><h1 id="playName">Party Game 24</h1><p class="play-subtitle">Chọn một ô để xem ngay câu hỏi, đáp án và phương án cộng/trừ điểm</p></div>
 <section id="playScores" class="play-scores" aria-label="Bảng điểm"></section>
 <section class="play-board-wrap"><div class="board-heading"><h2>Bảng ô bí mật</h2><span id="boardStatus" class="muted tiny">CHỌN MỘT Ô ĐỂ BẮT ĐẦU</span></div><div id="playTiles" class="tiles play-tiles"></div></section>
 <div id="questionModal" class="question-modal hidden" role="dialog" aria-modal="true" aria-labelledby="revealNumber" aria-hidden="true">
@@ -11,9 +11,8 @@
   <div class="reveal-top"><div id="revealNumber"></div><span id="revealStatus" class="modal-stage"></span></div>
   <div id="revealQuestion" class="reveal-content"></div>
   <div id="revealAnswer" class="answer-content hidden"></div>
-  <button id="revealAnswerBtn" class="reveal-answer-btn modal-reveal-btn" type="button">HIỆN ĐÁP ÁN <span>→</span></button>
   <p class="modal-hint">PARTY GAME 24 · CHÚC CÁC ĐỘI MAY MẮN</p>
  </section>
 </div>
-<p class="play-foot muted tiny">Chạm vào một ô để bắt đầu thử thách · Điểm được cập nhật trực tiếp</p></main>
+<p class="play-foot muted tiny">Chạm vào ô để xem kết quả tính điểm ngay · Chọn đội để áp dụng điểm</p></main>
 <script src="/play.js"></script></body></html>
