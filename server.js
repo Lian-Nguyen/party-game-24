@@ -62,7 +62,7 @@ function defaultGame(name) {
       { name: "Đội 1", score: 0 }, { name: "Đội 2", score: 0 }
     ],
     questions: Array.from({ length: 24 }, (_, i) => ({
-      number: i + 1, question: { type: "text", text: "" }, answer: { type: "text", text: "" },
+      number: i + 1, playMode: "score", question: { type: "text", text: "" }, answer: { type: "text", text: "" },
       used: false, questionVisible: false, answerVisible: false, scoreAwarded: false,
       scoreRule: { mode: "add", target: "selected", points: 20 }
     })),
@@ -72,9 +72,10 @@ function defaultGame(name) {
 function publicGame(game) {
   const d = structuredClone(game.data);
   d.questions = d.questions.map(q => ({
-    number: q.number, question: q.questionVisible ? q.question : null, used: q.used,
+    number: q.number, playMode: q.playMode || "qa",
+    question: q.playMode !== "score" && q.questionVisible ? q.question : null, used: q.used,
     questionVisible: q.questionVisible, answerVisible: q.answerVisible,
-    answer: q.answerVisible ? q.answer : null, scoreAwarded: !!q.scoreAwarded,
+    answer: q.playMode !== "score" && q.answerVisible ? q.answer : null, scoreAwarded: !!q.scoreAwarded,
     scoreRule: q.scoreRule || { mode: "add", target: "selected", points: 20 }
   }));
   return { id: game.id, updated_at: game.updated_at, ...d };
@@ -100,6 +101,9 @@ function validateGameData(d) {
       if (q[key].type === "text") q[key].text = clean(q[key].text, 10000);
       if (q[key].type === "image" && (!q[key].url || typeof q[key].url !== "string")) throw new Error(`Ảnh ở ô ${i+1} không hợp lệ.`);
     }
+    const hasContent = item => item?.type === "image" ? !!item.url : !!String(item?.text || "").trim();
+    const inferredMode = hasContent(q.question) || hasContent(q.answer) ? "qa" : "score";
+    q.playMode = ["qa", "score"].includes(q.playMode) ? q.playMode : inferredMode;
     q.used = !!q.used; q.questionVisible = !!q.questionVisible; q.answerVisible = !!q.answerVisible; q.scoreAwarded = !!q.scoreAwarded;
     const rule = q.scoreRule || {};
     const mode = rule.mode === "subtract" ? "subtract" : "add";
@@ -234,13 +238,15 @@ app.post("/api/games/:id/player-action", rateLimit({ windowMs: 10 * 1000, limit:
     if (action === "select-question") {
       if (q.used) return fail(res, 409, "Ô này đã được sử dụng.");
       d.questions.forEach(item => { item.questionVisible = false; item.answerVisible = false; });
-      d.activeQuestion = number; q.questionVisible = true; q.answerVisible = true;
+      d.activeQuestion = number; q.questionVisible = true; q.answerVisible = false;
     } else if (action === "reveal-answer") {
-      if (d.activeQuestion !== number || !q.questionVisible) return fail(res, 409, "Câu hỏi này không còn được chọn.");
+      if (d.activeQuestion !== number || !q.questionVisible || q.playMode === "score") return fail(res, 409, "Ô này không có bước hiển thị đáp án.");
+      if (q.answerVisible) return fail(res, 409, "Đáp án đã được hiển thị.");
       q.answerVisible = true;
     } else if (action === "award-team") {
       const team = Number(req.body?.team);
-      if (d.activeQuestion !== number || !q.questionVisible) return fail(res, 409, "Câu hỏi này không còn được chọn.");
+      if (d.activeQuestion !== number || !q.questionVisible) return fail(res, 409, "Ô này không còn được chọn.");
+      if (q.playMode !== "score" && !q.answerVisible) return fail(res, 409, "Hãy hiển thị đáp án trước khi tính điểm.");
       if (!Number.isInteger(team) || team < 0 || team >= d.teams.length) return fail(res, 400, "Đội không tồn tại trong trò chơi.");
       if (q.scoreAwarded) return fail(res, 409, "Ô này đã được tính điểm.");
       const rule = q.scoreRule || { mode: "add", target: "selected", points: 20 };
