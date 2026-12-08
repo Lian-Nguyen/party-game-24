@@ -246,7 +246,7 @@ app.post("/api/games/:id/score", adminOnly, async (req, res) => {
   try {
     const g = await getGame(req.params.id); if (!g) return fail(res, 404, "Không tìm thấy trò chơi.");
     const team = Number(req.body?.team), delta = Number(req.body?.delta);
-    if (!Number.isInteger(team) || team < 0 || team > 2 || !Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 1000)
+    if (!Number.isInteger(team) || team < 0 || team >= g.data.teams.length || !Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 1000)
       return fail(res, 400, "Đội hoặc số điểm không hợp lệ.");
     const d = g.data;
     if (!d.teams[team]) return fail(res, 400, "Đội không tồn tại trong trò chơi.");
