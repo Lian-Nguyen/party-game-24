@@ -69,15 +69,22 @@ function defaultGame(name) {
     activeQuestion: null, scoreHistory: [], rounds: []
   };
 }
+function playModeOf(q) {
+  const hasContent = item => item?.type === "image" ? !!item.url : !!String(item?.text || "").trim();
+  return ["qa", "score"].includes(q.playMode) ? q.playMode : (hasContent(q.question) || hasContent(q.answer) ? "qa" : "score");
+}
 function publicGame(game) {
   const d = structuredClone(game.data);
-  d.questions = d.questions.map(q => ({
-    number: q.number, playMode: q.playMode || "qa",
-    question: q.playMode !== "score" && q.questionVisible ? q.question : null, used: q.used,
+  d.questions = d.questions.map(q => {
+    const playMode = playModeOf(q);
+    return {
+    number: q.number, playMode,
+    question: playMode !== "score" && q.questionVisible ? q.question : null, used: q.used,
     questionVisible: q.questionVisible, answerVisible: q.answerVisible,
-    answer: q.playMode !== "score" && q.answerVisible ? q.answer : null, scoreAwarded: !!q.scoreAwarded,
+    answer: playMode !== "score" && q.answerVisible ? q.answer : null, scoreAwarded: !!q.scoreAwarded,
     scoreRule: q.scoreRule || { mode: "add", target: "selected", points: 20 }
-  }));
+    };
+  });
   return { id: game.id, updated_at: game.updated_at, ...d };
 }
 async function updateGame(id, data) {
@@ -240,13 +247,13 @@ app.post("/api/games/:id/player-action", rateLimit({ windowMs: 10 * 1000, limit:
       d.questions.forEach(item => { item.questionVisible = false; item.answerVisible = false; });
       d.activeQuestion = number; q.questionVisible = true; q.answerVisible = false;
     } else if (action === "reveal-answer") {
-      if (d.activeQuestion !== number || !q.questionVisible || q.playMode === "score") return fail(res, 409, "Ô này không có bước hiển thị đáp án.");
+      if (d.activeQuestion !== number || !q.questionVisible || playModeOf(q) === "score") return fail(res, 409, "Ô này không có bước hiển thị đáp án.");
       if (q.answerVisible) return fail(res, 409, "Đáp án đã được hiển thị.");
       q.answerVisible = true;
     } else if (action === "award-team") {
       const team = Number(req.body?.team);
       if (d.activeQuestion !== number || !q.questionVisible) return fail(res, 409, "Ô này không còn được chọn.");
-      if (q.playMode !== "score" && !q.answerVisible) return fail(res, 409, "Hãy hiển thị đáp án trước khi tính điểm.");
+      if (playModeOf(q) !== "score" && !q.answerVisible) return fail(res, 409, "Hãy hiển thị đáp án trước khi tính điểm.");
       if (!Number.isInteger(team) || team < 0 || team >= d.teams.length) return fail(res, 400, "Đội không tồn tại trong trò chơi.");
       if (q.scoreAwarded) return fail(res, 409, "Ô này đã được tính điểm.");
       const rule = q.scoreRule || { mode: "add", target: "selected", points: 20 };
