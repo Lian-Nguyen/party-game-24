@@ -91,3 +91,4 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")dismissModal();});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)load();});
 load();
 setInterval(load,POLL_INTERVAL);
+
