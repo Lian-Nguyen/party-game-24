@@ -54,6 +54,9 @@ function editTile(n){
     const img=$(`#${k}Preview`);if(q[k].type==="image"&&q[k].url){img.src=q[k].url;img.classList.remove("hidden");}else img.classList.add("hidden");
     document.querySelectorAll(`[data-kind="${k}"]`).forEach(b=>b.classList.toggle("active",b.dataset.type===q[k].type));
   }
+  const rule=q.scoreRule||{mode:"add",target:"selected",points:20};
+  $("#scoreRule").value=rule.mode==="subtract"?(rule.target==="previous"?"subtract-previous":"subtract-next"):"add";
+  $("#scorePoints").value=rule.points||20;
   $("#tiles").querySelectorAll(".tile").forEach(b=>b.classList.toggle("selected",Number(b.dataset.tile)===n));
   $("#questionEditor").scrollIntoView({behavior:"smooth",block:"start"});
 }
@@ -80,6 +83,8 @@ $("#saveTile").onclick=async()=>{
       else if(state.pendingFiles[k]){const up=await uploadPending(k);q[k]={type:"image",url:up.url,path:up.path};}
       else if(q[k].type!=="image"||!q[k].url)throw new Error(`Vui lòng chọn ảnh cho ${k==="question"?"câu hỏi":"đáp án"}.`);
     }
+    const scoringChoice=$("#scoreRule").value.split("-");
+    q.scoreRule={mode:scoringChoice[0]==="subtract"?"subtract":"add",target:scoringChoice[0]==="subtract"?scoringChoice[1]:"selected",points:Math.max(1,Math.min(1000,Math.round(Number($("#scorePoints").value)||20)))};
     await saveGame();state.pendingFiles={};toast(`Đã lưu ô ${state.selected}.`);renderEditor();editTile(state.selected);
   }catch(e){toast(e.message,true);}
 };

@@ -160,3 +160,14 @@
  .question-modal .reveal-content img,
  .question-modal .answer-content img{max-height:58vh;max-width:100%}
 }
+
+
+/* Per-question scoring configuration */
+.scoring-settings{margin:18px 0;padding:20px}
+.scoring-settings h3{margin:0 0 14px}
+.scoring-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.scoring-fields label{display:flex;flex-direction:column;gap:8px;font-weight:600}
+.scoring-fields select,.scoring-fields input{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line,rgba(255,255,255,.14));border-radius:10px;background:var(--panel,#111a2b);color:inherit;font:inherit}
+.scoring-settings p{margin:12px 0 0}
+.award-btn:disabled{opacity:.38;cursor:not-allowed;filter:grayscale(1)}
+@media(max-width:600px){.scoring-fields{grid-template-columns:1fr}}

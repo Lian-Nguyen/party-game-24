@@ -56,7 +56,19 @@ function render(d){
  $("#revealStatus").textContent=answered?"ĐÁP ÁN ĐÃ MỞ":"CÂU HỎI";
  $("#revealQuestion").innerHTML=content(active.question);
  $("#revealQuestion").classList.toggle("hidden",answered);
- $("#revealAnswer").innerHTML=answered?`<strong>ĐÁP ÁN CHÍNH XÁC</strong>${content(active.answer)}${active.scoreAwarded?'<div class="score-awarded">✓ ĐÃ TÍNH ĐIỂM +20</div>':`<div class="award-actions"><span>ĐỘI NÀO TRẢ LỜI ĐÚNG?</span>${d.teams.map((team,index)=>`<button class="award-btn team-color-${index%6}" data-action="award-team" data-team="${index}" data-number="${active.number}">🏆 ${esc(team.name)} +20</button>`).join("")}</div>`}`:"";
+  const rule=active.scoreRule||{mode:"add",target:"selected",points:20};
+  const points=Math.max(1,Number(rule.points)||20);
+  const subtract=rule.mode==="subtract";
+  const direction=rule.target==="previous"?-1:rule.target==="next"?1:0;
+  const awardButtons=d.teams.map((team,index)=>{
+   const targetIndex=index+direction;
+   const validTarget=targetIndex>=0&&targetIndex<d.teams.length;
+   const targetTeam=validTarget?d.teams[targetIndex]:team;
+   const delta=subtract?-points:points;
+   const label=subtract?`Đội ${esc(team.name)} → ${validTarget?esc(targetTeam.name):"không có đội liền "+(direction<0?"trước":"sau")} ${delta}`:`${esc(team.name)} +${points}`;
+   return `<button class="award-btn team-color-${index%6}" data-action="award-team" data-team="${index}" data-number="${active.number}" ${!validTarget?"disabled":""}>🏆 ${label}</button>`;
+  }).join("");
+  $("#revealAnswer").innerHTML=answered?`<strong>ĐÁP ÁN CHÍNH XÁC</strong>${content(active.answer)}${active.scoreAwarded?'<div class="score-awarded">✓ ĐÃ TÍNH ĐIỂM</div>':`<div class="award-actions"><span>${subtract?"CHỌN ĐỘI TRẢ LỜI · ĐỘI LIỀN KỀ SẼ BỊ TRỪ ĐIỂM":"ĐỘI NÀO TRẢ LỜI ĐÚNG?"}</span>${awardButtons}</div>`}`:"";
  $("#revealAnswer").classList.toggle("hidden",!answered);
  $("#revealAnswerBtn").classList.toggle("hidden",answered);
  modal.classList.remove("hidden");modal.setAttribute("aria-hidden","false");
