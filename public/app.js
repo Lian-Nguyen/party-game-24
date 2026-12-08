@@ -161,4 +161,26 @@ $("#refreshLive").onclick=async()=>{try{await refreshGame();toast("Đã cập nh
 $("#finishGame").onclick=async()=>{const sorted=state.game.teams.slice().sort((x,y)=>y.score-x.score);const winner=sorted[0];if(!confirm(`Kết thúc trò chơi và chốt bảng xếp hạng?\\n\\nĐội dẫn đầu hiện tại: ${winner.name} · ${winner.score} điểm.\\n\\nBạn vẫn có thể bắt đầu ván mới sau khi chốt.`))return;try{await post(`/api/games/${state.gameId}/finish`);await refreshGame();toast("Đã kết thúc trò chơi và lưu bảng xếp hạng.");}catch(e){toast(e.message,true);}};
 $("#exportBtn").onclick=()=>{location.href=`/api/games/${state.gameId}/export`;};
 $("#importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!confirm("Khôi phục từ file JSON và ghi đè toàn bộ dữ liệu trò chơi hiện tại?")){e.target.value="";return;}try{const backup=JSON.parse(await f.text());await post(`/api/games/${state.gameId}/import`,{backup});await openGame(state.gameId);toast("Đã khôi phục dữ liệu và ảnh.");}catch(err){toast(err.message,true);}e.target.value="";};
+let livePollInFlight=false;
+async function pollLiveAdminState(){
+ if(livePollInFlight||!state.gameId||$("#editor").classList.contains("hidden"))return;
+ livePollInFlight=true;
+ try{
+  const latest=await api(`/api/games/${state.gameId}/admin`),live=latest.data;
+  if(!state.game)return;
+  state.game.activeQuestion=live.activeQuestion;
+  state.game.teams=state.game.teams.map((team,i)=>({...team,score:live.teams[i]?.score??team.score}));
+  state.game.questions.forEach((q,i)=>{
+   const remote=live.questions[i];if(!remote)return;
+   q.used=remote.used;q.questionVisible=remote.questionVisible;q.answerVisible=remote.answerVisible;q.scoreAwarded=remote.scoreAwarded;
+  });
+  state.game.scoreHistory=live.scoreHistory||[];
+  state.game.finishedAt=live.finishedAt||null;
+  state.game.finalRanking=live.finalRanking||null;
+  renderScores();
+ }catch(e){/* Keep the admin console usable during temporary network interruptions. */}
+ finally{livePollInFlight=false;}
+}
+setInterval(pollLiveAdminState,2000);
+
 boot();
