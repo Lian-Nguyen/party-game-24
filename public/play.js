@@ -10,6 +10,7 @@ async function load(){
 }
 function content(item){if(!item)return "";if(item.type==="image")return `<img src="${esc(item.url)}" alt="Nội dung trò chơi">`;return `<div>${esc(item.text||"").replace(/\n/g,"<br>")}</div>`;}
 function render(d){
+ document.body.classList.toggle("has-active-question",!!(d.activeQuestion&&d.questions.some(x=>x.number===d.activeQuestion&&x.questionVisible)));
  $("#playName").textContent=d.name;
  $("#playScores").innerHTML=d.teams.map(t=>`<div class="play-score"><div class="team-name">${esc(t.name)}</div><div class="team-score">${t.score}</div></div>`).join("");
  $("#playTiles").innerHTML=d.questions.map(q=>`<div class="tile ${q.used?"used":""}">${q.number}<span class="tile-state">${q.used?"ĐÃ DÙNG":q.questionVisible?"ĐANG MỞ":"BÍ MẬT"}</span></div>`).join("");
@@ -20,4 +21,6 @@ function render(d){
  $("#revealAnswer").classList.toggle("hidden",!q.answerVisible);
  $("#revealAnswer").innerHTML=q.answerVisible?`<strong>ĐÁP ÁN</strong>${content(q.answer)}`:"";
 }
+document.addEventListener("click",e=>{if(e.target.closest("#closeReveal"))$("#reveal").classList.add("hidden");});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")$("#reveal").classList.add("hidden");});
 load();setInterval(load,2500);
