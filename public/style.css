@@ -171,3 +171,18 @@
 .scoring-settings p{margin:12px 0 0}
 .award-btn:disabled{opacity:.38;cursor:not-allowed;filter:grayscale(1)}
 @media(max-width:600px){.scoring-fields{grid-template-columns:1fr}}
+
+/* Distinct player flows: reveal answer for Q&A; immediate result for score-only tiles */
+.scoring-mode-field{grid-template-columns:minmax(220px,1fr) 2fr;align-items:end;margin-bottom:20px}
+.scoring-mode-field p{margin:0 0 8px;line-height:1.6}
+.reveal-answer-btn{display:flex;align-items:center;justify-content:center;gap:12px;margin:28px auto 0;padding:15px 26px;min-height:54px;border:1px solid #54d6d088;border-radius:14px;background:linear-gradient(135deg,#17665f,#164b55);color:#efffff;font-size:14px;font-weight:950;letter-spacing:1px;cursor:pointer;box-shadow:0 10px 28px #0004;transition:transform .2s,filter .2s}
+.reveal-answer-btn:hover{transform:translateY(-2px);filter:brightness(1.12)}
+.reveal-answer-btn:disabled{opacity:.6;cursor:wait}
+.question-modal .reveal-content.answer-stage{color:#7bf0dc}
+.score-result-summary{max-width:780px;margin:0 auto;font-size:clamp(21px,3vw,34px);line-height:1.5;font-weight:850;color:#fff;text-align:center}
+.award-actions{display:flex;align-items:stretch;justify-content:center;flex-wrap:wrap;gap:12px;margin:26px auto 0}
+.award-actions>span{width:100%;text-align:center;font-size:11px;letter-spacing:1.3px;color:#a8b8d5;font-weight:850;margin-bottom:4px}
+.award-btn{max-width:100%;min-width:min(260px,100%);border:1px solid #ffffff24;border-radius:13px;padding:14px 18px;font-weight:900;font-size:13px;line-height:1.4;cursor:pointer;transition:.2s;box-shadow:0 9px 25px #0004;background:linear-gradient(135deg,#1d746c,#15515a);color:#f0fffd}
+.award-btn:disabled{opacity:.35;cursor:not-allowed;filter:grayscale(1)}
+.score-awarded{margin:24px auto 0;text-align:center;color:#75efb0;font-weight:950;letter-spacing:1px;font-size:14px}
+@media(max-width:760px){.scoring-mode-field{grid-template-columns:1fr}.award-btn{width:100%;min-width:100%}}
