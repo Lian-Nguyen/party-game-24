@@ -239,6 +239,7 @@ app.post("/api/games/:id/player-action", rateLimit({ windowMs: 10 * 1000, limit:
   try {
     const g = await getGame(req.params.id); if (!g) return fail(res, 404, "Không tìm thấy trò chơi.");
     const d = g.data, action = clean(req.body?.action, 30);
+    if (d.finishedAt) return fail(res, 409, "Trò chơi đã kết thúc.");
     const number = Number(req.body?.number);
     if (!Number.isInteger(number) || number < 1 || number > 24) return fail(res, 400, "Ô không hợp lệ.");
     const q = d.questions[number - 1];
@@ -260,6 +261,7 @@ app.post("/api/games/:id/award", adminOnly, async (req, res) => {
   try {
     const g = await getGame(req.params.id); if (!g) return fail(res, 404, "Không tìm thấy trò chơi.");
     const d = g.data, number = Number(req.body?.number);
+    if (d.finishedAt) return fail(res, 409, "Trò chơi đã kết thúc. Hãy bắt đầu ván mới để tiếp tục.");
     if (!Number.isInteger(number) || number < 1 || number > 24) return fail(res, 400, "Ô không hợp lệ.");
     const q = d.questions[number - 1];
     if (d.activeQuestion !== number || !q.questionVisible) return fail(res, 409, "Ô này không còn được chọn.");
@@ -290,6 +292,7 @@ app.post("/api/games/:id/score", adminOnly, async (req, res) => {
     if (!Number.isInteger(team) || team < 0 || team >= g.data.teams.length || !Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 1000)
       return fail(res, 400, "Đội hoặc số điểm không hợp lệ.");
     const d = g.data;
+    if (d.finishedAt) return fail(res, 409, "Trò chơi đã kết thúc. Hãy bắt đầu ván mới để tiếp tục.");
     if (!d.teams[team]) return fail(res, 400, "Đội không tồn tại trong trò chơi.");
     d.teams[team].score += delta;
     d.scoreHistory = [...(d.scoreHistory || []), {
