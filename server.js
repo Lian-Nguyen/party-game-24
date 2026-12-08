@@ -63,7 +63,7 @@ function defaultGame(name) {
     ],
     questions: Array.from({ length: 24 }, (_, i) => ({
       number: i + 1, question: { type: "text", text: "" }, answer: { type: "text", text: "" },
-      used: false, questionVisible: false, answerVisible: false
+      used: false, questionVisible: false, answerVisible: false, scoreAwarded: false
     })),
     activeQuestion: null, scoreHistory: [], rounds: []
   };
@@ -73,7 +73,7 @@ function publicGame(game) {
   d.questions = d.questions.map(q => ({
     number: q.number, question: q.questionVisible ? q.question : null, used: q.used,
     questionVisible: q.questionVisible, answerVisible: q.answerVisible,
-    answer: q.answerVisible ? q.answer : null
+    answer: q.answerVisible ? q.answer : null, scoreAwarded: !!q.scoreAwarded
   }));
   return { id: game.id, updated_at: game.updated_at, ...d };
 }
@@ -98,7 +98,7 @@ function validateGameData(d) {
       if (q[key].type === "text") q[key].text = clean(q[key].text, 10000);
       if (q[key].type === "image" && (!q[key].url || typeof q[key].url !== "string")) throw new Error(`Ảnh ở ô ${i+1} không hợp lệ.`);
     }
-    q.used = !!q.used; q.questionVisible = !!q.questionVisible; q.answerVisible = !!q.answerVisible;
+    q.used = !!q.used; q.questionVisible = !!q.questionVisible; q.answerVisible = !!q.answerVisible; q.scoreAwarded = !!q.scoreAwarded;
   });
   d.name = clean(d.name, 100) || "Party Game 24";
   d.scoreHistory = Array.isArray(d.scoreHistory) ? d.scoreHistory.slice(-500) : [];
@@ -180,7 +180,7 @@ app.post("/api/games/:id/duplicate", adminOnly, async (req, res) => {
     const copy = structuredClone(source.data);
     copy.name = clean(req.body?.name, 100) || `${copy.name} - Bản sao`;
     copy.teams.forEach((t, i) => { t.score = 0; });
-    copy.questions.forEach(q => { q.used = false; q.questionVisible = false; q.answerVisible = false; });
+    copy.questions.forEach(q => { q.used = false; q.questionVisible = false; q.answerVisible = false; q.scoreAwarded = false; });
     copy.activeQuestion = null; copy.scoreHistory = []; copy.rounds = [];
     // Reuse image URLs: images remain in the original game's storage folder and are not deleted with this copy.
     const { data, error } = await supabase.from("games").insert({ name: copy.name, data: copy }).select("*").single();
@@ -214,6 +214,32 @@ app.post("/api/games/:id/control", adminOnly, async (req, res) => {
     else if (action === "close") { q.questionVisible = false; q.answerVisible = false; if (d.activeQuestion === number) d.activeQuestion = null; }
     else return fail(res, 400, "Thao tác không hợp lệ.");
     await updateGame(g.id, d); res.json({ ok: true });
+  } catch (e) { fail(res, 400, e.message); }
+});
+// Public player actions: choose a tile, reveal its answer and award one correct-answer bonus.
+app.post("/api/games/:id/player-action", async (req, res) => {
+  try {
+    const g = await getGame(req.params.id); if (!g) return fail(res, 404, "Không tìm thấy trò chơi.");
+    const d = g.data, action = clean(req.body?.action, 30);
+    const number = Number(req.body?.number);
+    if (!Number.isInteger(number) || number < 1 || number > 24) return fail(res, 400, "Ô không hợp lệ.");
+    const q = d.questions[number - 1];
+    if (action === "select-question") {
+      if (q.used) return fail(res, 409, "Ô này đã được sử dụng.");
+      d.questions.forEach(item => { item.questionVisible = false; item.answerVisible = false; });
+      d.activeQuestion = number; q.questionVisible = true; q.answerVisible = false;
+    } else if (action === "reveal-answer") {
+      if (d.activeQuestion !== number || !q.questionVisible) return fail(res, 409, "Câu hỏi này không còn được chọn.");
+      q.answerVisible = true;
+    } else if (action === "award-team") {
+      const team = Number(req.body?.team);
+      if (d.activeQuestion !== number || !q.answerVisible) return fail(res, 409, "Hãy mở đáp án trước khi tính điểm.");
+      if (!Number.isInteger(team) || team < 0 || team > 1) return fail(res, 400, "Chỉ hỗ trợ Đội 1 hoặc Đội 2.");
+      if (q.scoreAwarded) return fail(res, 409, "Ô này đã được tính điểm.");
+      const delta = 20; d.teams[team].score += delta; q.scoreAwarded = true; q.used = true;
+      d.scoreHistory = [...(d.scoreHistory || []), { id: crypto.randomUUID(), team, teamName: d.teams[team].name, delta, reason: `Trả lời đúng ô ${number} (màn hình người chơi)`, at: new Date().toISOString() }].slice(-500);
+    } else return fail(res, 400, "Thao tác không hợp lệ.");
+    await updateGame(g.id, d); res.json({ ok: true, scoreAwarded: !!q.scoreAwarded, teams: d.teams });
   } catch (e) { fail(res, 400, e.message); }
 });
 app.post("/api/games/:id/score", adminOnly, async (req, res) => {
