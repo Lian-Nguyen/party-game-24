@@ -215,7 +215,7 @@ app.post("/api/games/:id/control", adminOnly, async (req, res) => {
     const number = Number(req.body?.number), action = clean(req.body?.action, 30);
     if (!Number.isInteger(number) || number < 1 || number > 24) return fail(res, 400, "Ô không hợp lệ.");
     const d = g.data, q = d.questions[number - 1];
-    if (action === "show-question") { d.activeQuestion = number; q.questionVisible = true; q.answerVisible = false; }
+    if (action === "show-question") { d.activeQuestion = number; q.questionVisible = true; q.answerVisible = true; }
     else if (action === "show-answer") { d.activeQuestion = number; q.questionVisible = true; q.answerVisible = true; }
     else if (action === "mark-used") { q.used = !q.used; }
     else if (action === "close") { q.questionVisible = false; q.answerVisible = false; if (d.activeQuestion === number) d.activeQuestion = null; }
@@ -240,7 +240,7 @@ app.post("/api/games/:id/player-action", rateLimit({ windowMs: 10 * 1000, limit:
       q.answerVisible = true;
     } else if (action === "award-team") {
       const team = Number(req.body?.team);
-      if (d.activeQuestion !== number || !q.answerVisible) return fail(res, 409, "Hãy mở đáp án trước khi tính điểm.");
+      if (d.activeQuestion !== number || !q.questionVisible) return fail(res, 409, "Câu hỏi này không còn được chọn.");
       if (!Number.isInteger(team) || team < 0 || team >= d.teams.length) return fail(res, 400, "Đội không tồn tại trong trò chơi.");
       if (q.scoreAwarded) return fail(res, 409, "Ô này đã được tính điểm.");
       const rule = q.scoreRule || { mode: "add", target: "selected", points: 20 };
