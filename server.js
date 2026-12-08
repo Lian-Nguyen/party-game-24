@@ -114,9 +114,9 @@ function validateGameData(d) {
     q.used = !!q.used; q.questionVisible = !!q.questionVisible; q.answerVisible = !!q.answerVisible; q.scoreAwarded = !!q.scoreAwarded;
     const rule = q.scoreRule || {};
     const mode = rule.mode === "subtract" ? "subtract" : "add";
-    const target = mode === "subtract" && ["previous", "next"].includes(rule.target) ? rule.target : "selected";
+    const targetTeam = Number.isInteger(Number(rule.targetTeam)) ? Math.max(0, Math.min(d.teams.length - 1, Number(rule.targetTeam))) : 0;
     const points = Number.isInteger(Number(rule.points)) ? Math.max(1, Math.min(1000, Number(rule.points))) : 20;
-    q.scoreRule = { mode, target, points };
+    q.scoreRule = { mode, target: mode === "subtract" ? "fixed" : "selected", targetTeam, points };
   });
   d.name = clean(d.name, 100) || "Party Game 24";
   d.scoreHistory = Array.isArray(d.scoreHistory) ? d.scoreHistory.slice(-500) : [];
@@ -251,22 +251,22 @@ app.post("/api/games/:id/player-action", rateLimit({ windowMs: 10 * 1000, limit:
       if (q.answerVisible) return fail(res, 409, "Đáp án đã được hiển thị.");
       q.answerVisible = true;
     } else if (action === "award-team") {
-      const team = Number(req.body?.team);
+      const rule = q.scoreRule || { mode: "add", target: "selected", targetTeam: 0, points: 20 };
+      const subtract = rule.mode === "subtract";
+      const team = req.body?.team === undefined ? null : Number(req.body.team);
       if (d.activeQuestion !== number || !q.questionVisible) return fail(res, 409, "Ô này không còn được chọn.");
       if (playModeOf(q) !== "score" && !q.answerVisible) return fail(res, 409, "Hãy hiển thị đáp án trước khi tính điểm.");
-      if (!Number.isInteger(team) || team < 0 || team >= d.teams.length) return fail(res, 400, "Đội không tồn tại trong trò chơi.");
       if (q.scoreAwarded) return fail(res, 409, "Ô này đã được tính điểm.");
-      const rule = q.scoreRule || { mode: "add", target: "selected", points: 20 };
-      const direction = rule.mode === "subtract" ? (rule.target === "previous" ? -1 : rule.target === "next" ? 1 : 0) : 0;
-      const targetTeam = team + direction;
-      if (targetTeam < 0 || targetTeam >= d.teams.length) return fail(res, 400, "Không có đội liền kề ở vị trí này để trừ điểm.");
+      if (!subtract && (!Number.isInteger(team) || team < 0 || team >= d.teams.length)) return fail(res, 400, "Đội không tồn tại trong trò chơi.");
+      const targetTeam = subtract ? Number(rule.targetTeam ?? 0) : team;
+      if (!Number.isInteger(targetTeam) || targetTeam < 0 || targetTeam >= d.teams.length) return fail(res, 400, "Đội bị trừ điểm không hợp lệ.");
       const points = Math.max(1, Math.min(1000, Number(rule.points) || 20));
-      const delta = rule.mode === "subtract" ? -points : points;
+      const delta = subtract ? -points : points;
       d.teams[targetTeam].score += delta; q.scoreAwarded = true; q.used = true;
       d.scoreHistory = [...(d.scoreHistory || []), {
         id: crypto.randomUUID(), team: targetTeam, teamName: d.teams[targetTeam].name,
-        responderTeam: team, responderTeamName: d.teams[team].name, delta,
-        reason: rule.mode === "subtract" ? `Đội ${d.teams[team].name} trả lời · trừ điểm đội ${d.teams[targetTeam].name} ô ${number}` : `Đội ${d.teams[team].name} trả lời đúng ô ${number}`,
+        responderTeam: subtract ? null : team, responderTeamName: subtract ? null : d.teams[team].name, delta,
+        reason: subtract ? `Đội ${d.teams[targetTeam].name} bị trừ ${points} điểm · ô ${number}` : `Đội ${d.teams[team].name} được cộng ${points} điểm · ô ${number}`,
         at: new Date().toISOString()
       }].slice(-500);
       q.questionVisible = false; q.answerVisible = false; d.activeQuestion = null;

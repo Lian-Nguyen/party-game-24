@@ -25,18 +25,16 @@ function openQuestionModal(){
  $("#questionModal").classList.remove("hidden");$("#questionModal").setAttribute("aria-hidden","false");$("#questionModalClose").focus();
 }
 function scoringControls(d,active){
- const rule=active.scoreRule||{mode:"add",target:"selected",points:20};
+ const rule=active.scoreRule||{mode:"add",target:"selected",targetTeam:0,points:20};
  const points=Math.max(1,Number(rule.points)||20),subtract=rule.mode==="subtract";
- const direction=rule.target==="previous"?-1:rule.target==="next"?1:0;
- const buttons=d.teams.map((team,index)=>{
-  const targetIndex=index+direction,valid=targetIndex>=0&&targetIndex<d.teams.length;
-  const targetTeam=valid?d.teams[targetIndex]:null;
-  const outcome=subtract?(valid?`ĐỘI ${esc(targetTeam.name)} −${points}`:`KHÔNG CÓ ĐỘI ${direction<0?"TRƯỚC":"SAU"}`):`ĐỘI ${esc(team.name)} +${points}`;
-  const label=subtract?`Đội trả lời: ${esc(team.name)} · ${outcome}`:outcome;
-  return `<button class="award-btn team-color-${index%6}" data-action="award-team" data-team="${index}" data-number="${active.number}" ${!valid?"disabled":""}>🏆 ${label}</button>`;
- }).join("");
- const heading=subtract?"CHỌN ĐỘI TRẢ LỜI · ĐỘI LIỀN KỀ SẼ BỊ TRỪ ĐIỂM":"CHỌN ĐỘI ĐƯỢC CỘNG ĐIỂM";
- return active.scoreAwarded?'<div class="score-awarded">✓ ĐÃ TÍNH ĐIỂM · Ô ĐÃ ĐƯỢC KHÓA</div>':`<div class="award-actions"><span>${heading}</span>${buttons}</div>`;
+ if(active.scoreAwarded)return '<div class="score-awarded">✓ ĐÃ TÍNH ĐIỂM · Ô ĐÃ ĐƯỢC KHÓA</div>';
+ if(subtract){
+  const target=d.teams[Number(rule.targetTeam)||0];
+  if(!target)return '<div class="score-awarded">Không xác định được đội bị trừ điểm.</div>';
+  return `<div class="award-actions"><span class="score-result-summary">ĐỘI ${esc(target.name)} BỊ TRỪ ${points} ĐIỂM</span><button class="award-btn team-color-${Number(rule.targetTeam)%6}" data-action="award-team" data-number="${active.number}">XÁC NHẬN · TRỪ ĐIỂM ĐỘI ${esc(target.name)}</button></div>`;
+ }
+ const buttons=d.teams.map((team,index)=>`<button class="award-btn team-color-${index%6}" data-action="award-team" data-team="${index}" data-number="${active.number}">🏆 ĐỘI ${esc(team.name)} ĐƯỢC CỘNG ${points} ĐIỂM</button>`).join("");
+ return `<div class="award-actions"><span>CHỌN ĐỘI ĐƯỢC CỘNG ĐIỂM</span>${buttons}</div>`;
 }
 function render(d){
  currentData=d;$("#playName").textContent=d.name;
@@ -54,10 +52,10 @@ function render(d){
  const modal=$("#questionModal");
  if(!selected||modalHiddenFor===active.number){modal.classList.add("hidden");modal.setAttribute("aria-hidden","true");return;}
  const qa=active.playMode!=="score";
- const rule=active.scoreRule||{mode:"add",target:"selected",points:20};
+ const rule=active.scoreRule||{mode:"add",target:"selected",targetTeam:0,points:20};
  const points=Math.max(1,Number(rule.points)||20);
  const subtract=rule.mode==="subtract";
- const direction=rule.target==="previous"?-1:rule.target==="next"?1:0;
+ const targetTeam=subtract?d.teams[Number(rule.targetTeam)||0]:null;
  $("#revealNumber").textContent=`THỬ THÁCH · Ô SỐ ${active.number}`;
  $("#revealQuestion").classList.remove("hidden");
  $("#revealAnswer").classList.remove("hidden");
@@ -73,8 +71,7 @@ function render(d){
    $("#revealQuestion").innerHTML='<div class="inline-answer-label">ĐÁP ÁN</div>'+content(active.answer);
    $("#revealQuestion").classList.add("answer-stage");
   }else{
-   const directionText=subtract?(direction<0?"đội liền trước":"đội liền sau"):"đội được chọn";
-   $("#revealQuestion").innerHTML=`<div class="inline-answer-label">KẾT QUẢ CỦA Ô NÀY</div><div class="score-result-summary">${subtract?`Đội trả lời đúng sẽ khiến ${directionText} bị trừ ${points} điểm`:`Đội được chọn sẽ được cộng ${points} điểm`}</div>`;
+   $("#revealQuestion").innerHTML=`<div class="inline-answer-label">KẾT QUẢ CỦA Ô NÀY</div><div class="score-result-summary">${subtract?`ĐỘI ${esc(targetTeam?.name||"không xác định")} BỊ TRỪ ${points} ĐIỂM`:`Đội được chọn sẽ được cộng ${points} điểm`}</div>`;
    $("#revealQuestion").classList.add("answer-stage");
   }
   $("#revealAnswer").innerHTML=scoringControls(d,active);
