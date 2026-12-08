@@ -58,8 +58,8 @@ async function getGame(id) {
 }
 function defaultGame(name) {
   return {
-    version: 1, name, teams: [
-      { name: "Đội 1", score: 0 }, { name: "Đội 2", score: 0 }, { name: "Đội 3", score: 0 }
+    version: 2, name, teams: [
+      { name: "Đội 1", score: 0 }, { name: "Đội 2", score: 0 }
     ],
     questions: Array.from({ length: 24 }, (_, i) => ({
       number: i + 1, question: { type: "text", text: "" }, answer: { type: "text", text: "" },
@@ -86,7 +86,7 @@ async function updateGame(id, data) {
 function validateGameData(d) {
   if (!d || typeof d !== "object" || !Array.isArray(d.questions) || d.questions.length !== 24)
     throw new Error("Dữ liệu trò chơi phải có đúng 24 ô.");
-  if (!Array.isArray(d.teams) || d.teams.length !== 3) throw new Error("Trò chơi phải có đúng 3 đội.");
+  if (!Array.isArray(d.teams) || d.teams.length < 2 || d.teams.length > 8) throw new Error("Trò chơi phải có từ 2 đến 8 đội.");
   d.teams.forEach(t => {
     if (!t || !clean(t.name, 40) || !Number.isFinite(Number(t.score))) throw new Error("Tên đội hoặc điểm không hợp lệ.");
     t.name = clean(t.name, 40); t.score = Number(t.score);
@@ -217,7 +217,7 @@ app.post("/api/games/:id/control", adminOnly, async (req, res) => {
   } catch (e) { fail(res, 400, e.message); }
 });
 // Public player actions: choose a tile, reveal its answer and award one correct-answer bonus.
-app.post("/api/games/:id/player-action", async (req, res) => {
+app.post("/api/games/:id/player-action", rateLimit({ windowMs: 10 * 1000, limit: 40, standardHeaders: true, legacyHeaders: false }), async (req, res) => {
   try {
     const g = await getGame(req.params.id); if (!g) return fail(res, 404, "Không tìm thấy trò chơi.");
     const d = g.data, action = clean(req.body?.action, 30);
@@ -234,7 +234,7 @@ app.post("/api/games/:id/player-action", async (req, res) => {
     } else if (action === "award-team") {
       const team = Number(req.body?.team);
       if (d.activeQuestion !== number || !q.answerVisible) return fail(res, 409, "Hãy mở đáp án trước khi tính điểm.");
-      if (!Number.isInteger(team) || team < 0 || team > 1) return fail(res, 400, "Chỉ hỗ trợ Đội 1 hoặc Đội 2.");
+      if (!Number.isInteger(team) || team < 0 || team >= d.teams.length) return fail(res, 400, "Đội không tồn tại trong trò chơi.");
       if (q.scoreAwarded) return fail(res, 409, "Ô này đã được tính điểm.");
       const delta = 20; d.teams[team].score += delta; q.scoreAwarded = true; q.used = true;
       d.scoreHistory = [...(d.scoreHistory || []), { id: crypto.randomUUID(), team, teamName: d.teams[team].name, delta, reason: `Trả lời đúng ô ${number} (màn hình người chơi)`, at: new Date().toISOString() }].slice(-500);
@@ -248,7 +248,9 @@ app.post("/api/games/:id/score", adminOnly, async (req, res) => {
     const team = Number(req.body?.team), delta = Number(req.body?.delta);
     if (!Number.isInteger(team) || team < 0 || team > 2 || !Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 1000)
       return fail(res, 400, "Đội hoặc số điểm không hợp lệ.");
-    const d = g.data; d.teams[team].score += delta;
+    const d = g.data;
+    if (!d.teams[team]) return fail(res, 400, "Đội không tồn tại trong trò chơi.");
+    d.teams[team].score += delta;
     d.scoreHistory = [...(d.scoreHistory || []), {
       id: crypto.randomUUID(), team, teamName: d.teams[team].name, delta,
       reason: clean(req.body?.reason, 100) || "Điều chỉnh điểm", at: new Date().toISOString()
