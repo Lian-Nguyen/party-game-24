@@ -271,7 +271,7 @@ app.post("/api/games/:id/new-round", adminOnly, async (req, res) => {
     const d = g.data;
     d.rounds = [...(d.rounds || []), { endedAt: new Date().toISOString(), scores: d.teams.map(t => ({ name: t.name, score: t.score })) }].slice(-100);
     d.teams.forEach(t => t.score = 0);
-    d.questions.forEach(q => { q.used = false; q.questionVisible = false; q.answerVisible = false; });
+    d.questions.forEach(q => { q.used = false; q.questionVisible = false; q.answerVisible = false; q.scoreAwarded = false; });
     d.activeQuestion = null; d.scoreHistory = [];
     await updateGame(g.id, d); res.json({ ok: true });
   } catch (e) { fail(res, 400, e.message); }
