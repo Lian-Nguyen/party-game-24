@@ -186,3 +186,18 @@
 .award-btn:disabled{opacity:.35;cursor:not-allowed;filter:grayscale(1)}
 .score-awarded{margin:24px auto 0;text-align:center;color:#75efb0;font-weight:950;letter-spacing:1px;font-size:14px}
 @media(max-width:760px){.scoring-mode-field{grid-template-columns:1fr}.award-btn{width:100%;min-width:100%}}
+
+/* MC-only scoring, confirmation and final ranking */
+.score-actions-readonly{text-align:center;margin:26px auto 0;padding:18px;border:1px solid #ffffff1c;border-radius:14px;background:#ffffff08}
+.score-actions-readonly p{margin:12px 0 0;color:#a8b8d5;font-size:12px}
+.active-award{margin:16px 0}
+.active-award-card{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:18px;border:1px solid rgba(255,200,87,.35);border-radius:15px;background:linear-gradient(135deg,rgba(255,200,87,.1),rgba(84,214,208,.06))}
+.active-award-card>div:first-child{min-width:220px;flex:1}
+.active-award-card p{margin:8px 0 0;color:var(--muted);font-size:12px;line-height:1.6}
+.active-team-awards{display:flex;flex-wrap:wrap;gap:8px}
+.active-team-awards .btn{min-width:140px}
+.ranking-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:24px 0 10px}
+.ranking-row{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line,rgba(255,255,255,.1));font-size:14px}
+.ranking-row.winner{border:1px solid rgba(255,200,87,.35);border-radius:10px;background:rgba(255,200,87,.08);color:var(--gold);font-weight:800}
+.history-row small{display:block;margin-top:4px;color:var(--muted);font-size:10px}
+@media(max-width:600px){.active-award-card{align-items:stretch}.active-team-awards{width:100%}.active-team-awards .btn{flex:1}.ranking-heading{align-items:flex-start;flex-direction:column}}
