@@ -124,12 +124,41 @@ async function duplicate(id){const name=prompt("Tên bản sao:");if(name===null
 async function deleteGame(id){if(!confirm("Xóa trò chơi này? Thao tác không thể hoàn tác."))return;try{await api(`/api/games/${id}`,{method:"DELETE"});toast("Đã xóa trò chơi.");loadGames();}catch(e){toast(e.message,true);}}
 $("#newRound").onclick=async()=>{if(!confirm("Bắt đầu ván mới? Điểm và trạng thái ô sẽ được đặt lại, kết quả ván trước được lưu."))return;try{await post(`/api/games/${state.gameId}/new-round`);await openGame(state.gameId);toast("Đã bắt đầu ván mới.");}catch(e){toast(e.message,true);}};
 function renderScores(){
- const d=state.game;$("#scoreControls").innerHTML=d.teams.map((t,i)=>`<div class="score-team"><strong>${esc(t.name)}</strong><div class="score">${t.score}</div><div class="actions"><button class="btn" data-score="${i}" data-delta="20">+20 Đúng</button><button class="btn" data-score="${i}" data-delta="-10">−10 Sai</button><button class="btn" data-score="${i}" data-delta="10">+10</button><button class="btn" data-score="${i}" data-delta="-10">−10</button></div></div>`).join("");
- document.querySelectorAll("[data-score]").forEach(b=>b.onclick=async()=>{const i=Number(b.dataset.score),delta=Number(b.dataset.delta);try{await post(`/api/games/${state.gameId}/score`,{team:i,delta,reason:delta===20?"Trả lời đúng":delta===-10?"Trả lời sai":"MC điều chỉnh"});await refreshGame();toast("Đã cập nhật điểm.");}catch(e){toast(e.message,true);}});
- $("#history").innerHTML=(d.scoreHistory||[]).slice().reverse().map(h=>`<div class="history-row"><span>${esc(h.teamName)} · ${esc(h.reason)}</span><b style="color:${h.delta>0?"var(--cyan)":"var(--red)"}">${h.delta>0?"+":""}${h.delta}</b></div>`).join("")||'<p class="muted tiny">Chưa có lịch sử điểm.</p>';
+ const d=state.game;
+ const active=d.activeQuestion?d.questions[d.activeQuestion-1]:null;
+ const activeReady=!!(active&&active.questionVisible&&!active.scoreAwarded);
+ if(activeReady){
+   const rule=active.scoreRule||{mode:"add",target:"selected",targetTeam:0,points:20};
+   const subtract=rule.mode==="subtract",points=Math.max(1,Number(rule.points)||20);
+   const team=subtract?d.teams[Number(rule.targetTeam)||0]:null;
+   $("#activeAward").innerHTML=`<div class="active-award-card"><div><strong>Ô ĐANG CHỜ MC CHẤM ĐIỂM · Ô ${active.number}</strong><p>${active.playMode==="score"?"Ô chỉ tính điểm":(active.answerVisible?"Đáp án đã hiển thị":"Chờ MC hiển thị đáp án")} · ${subtract?`Đội ${esc(team?.name||"không rõ")} sẽ bị trừ ${points} điểm`:`Đội được chọn sẽ được cộng ${points} điểm`}</p></div>${active.playMode!=="score"&&!active.answerVisible?'<span class="muted tiny">Chưa thể chấm điểm</span>':subtract?`<button class="btn danger" data-award="fixed" data-number="${active.number}">Xác nhận trừ ${points} điểm đội ${esc(team?.name||"")}</button>`:`<div class="active-team-awards">${d.teams.map((t,i)=>`<button class="btn primary" data-award="${i}" data-number="${active.number}">Cộng ${points} · ${esc(t.name)}</button>`).join("")}</div>`}</div>`;
+ }else{
+   $("#activeAward").innerHTML='<p class="muted tiny">Chưa có ô nào đang chờ MC xác nhận tính điểm. Khi người chơi chọn ô, hãy cập nhật trạng thái trực tiếp.</p>';
+ }
+ $("#scoreControls").innerHTML=d.teams.map((t,i)=>`<div class="score-team"><strong>${esc(t.name)}</strong><div class="score">${t.score}</div><div class="actions"><button class="btn" data-score="${i}" data-delta="20">+20</button><button class="btn" data-score="${i}" data-delta="-10">−10</button><button class="btn" data-score="${i}" data-delta="10">+10</button></div></div>`).join("");
+ document.querySelectorAll("[data-award]").forEach(b=>b.onclick=async()=>{
+   const number=Number(b.dataset.number),team=b.dataset.award==="fixed"?undefined:Number(b.dataset.award);
+   const target=team===undefined?d.teams[Number(active.scoreRule?.targetTeam)||0]:d.teams[team];
+   const delta=(active.scoreRule?.mode==="subtract"?-1:1)*Math.max(1,Number(active.scoreRule?.points)||20);
+   const description=active.scoreRule?.mode==="subtract"?`TRỪ ${Math.abs(delta)} điểm của ${target?.name}`:`CỘNG ${delta} điểm cho ${target?.name}`;
+   if(!confirm(`MC xác nhận: ${description} tại ô ${number}?\\n\\nThao tác này sẽ cập nhật bảng điểm ngay lập tức.`))return;
+   b.disabled=true;
+   try{await post(`/api/games/${state.gameId}/award`,{number,team});await refreshGame();toast("MC đã xác nhận tính điểm.");}
+   catch(e){toast(e.message,true);await refreshGame();}
+ });
+ document.querySelectorAll("[data-score]").forEach(b=>b.onclick=async()=>{
+   const i=Number(b.dataset.score),delta=Number(b.dataset.delta);
+   if(!confirm(`Xác nhận ${delta>0?"cộng":"trừ"} ${Math.abs(delta)} điểm ${delta>0?"cho":"của"} ${d.teams[i].name}?`))return;
+   try{await post(`/api/games/${state.gameId}/score`,{team:i,delta,reason:"MC điều chỉnh điểm"});await refreshGame();toast("Đã cập nhật điểm.");}catch(e){toast(e.message,true);}
+ });
+ const sorted=d.teams.map((t,i)=>({...t,index:i})).sort((x,y)=>y.score-x.score);
+ $("#finalRanking").innerHTML=`<div class="ranking-heading"><strong>${d.finishedAt?"🏆 KẾT QUẢ CHUNG CUỘC":"BẢNG XẾP HẠNG HIỆN TẠI"}</strong>${d.finishedAt?`<span class="muted tiny">Kết thúc: ${new Date(d.finishedAt).toLocaleString("vi-VN")}</span>`:""}</div>${sorted.map((t,i)=>`<div class="ranking-row ${i===0?"winner":""}"><span>${i===0?"🥇":i===1?"🥈":i===2?"🥉":`#${i+1}`} · ${esc(t.name)}</span><strong>${t.score} điểm</strong></div>`).join("")}`;
+ $("#history").innerHTML=(d.scoreHistory||[]).slice().reverse().map(h=>`<div class="history-row"><span><b>${esc(h.actor||"MC/Admin")}</b> · ${esc(h.teamName)} · ${esc(h.reason)} <small>${h.questionNumber?`· Ô ${h.questionNumber} · `:""}${new Date(h.at).toLocaleString("vi-VN")}</small></span><b style="color:${h.delta>0?"var(--cyan)":"var(--red)"}">${h.delta>0?"+":""}${h.delta}</b></div>`).join("")||'<p class="muted tiny">Chưa có lịch sử điểm.</p>';
 }
 async function refreshGame(){const g=await api(`/api/games/${state.gameId}/admin`);state.game=g.data;renderEditor();}
-$("#undoScore").onclick=async()=>{if(!confirm("Hoàn tác thao tác cộng/trừ điểm gần nhất?"))return;try{await post(`/api/games/${state.gameId}/undo-score`);await refreshGame();toast("Đã hoàn tác.");}catch(e){toast(e.message,true);}};
+$("#undoScore").onclick=async()=>{const last=state.game.scoreHistory?.[state.game.scoreHistory.length-1];if(!last)return toast("Chưa có thao tác điểm để hoàn tác.",true);if(!confirm(`Hoàn tác thao tác gần nhất?\\n\\n${last.reason} (${last.delta>0?"+":""}${last.delta} điểm)`))return;try{await post(`/api/games/${state.gameId}/undo-score`);await refreshGame();toast("Đã hoàn tác và khôi phục ô nếu đây là điểm của một câu hỏi.");}catch(e){toast(e.message,true);}};
+$("#refreshLive").onclick=async()=>{try{await refreshGame();toast("Đã cập nhật trạng thái trực tiếp.");}catch(e){toast(e.message,true);}};
+$("#finishGame").onclick=async()=>{const sorted=state.game.teams.slice().sort((x,y)=>y.score-x.score);const winner=sorted[0];if(!confirm(`Kết thúc trò chơi và chốt bảng xếp hạng?\\n\\nĐội dẫn đầu hiện tại: ${winner.name} · ${winner.score} điểm.\\n\\nBạn vẫn có thể bắt đầu ván mới sau khi chốt.`))return;try{await post(`/api/games/${state.gameId}/finish`);await refreshGame();toast("Đã kết thúc trò chơi và lưu bảng xếp hạng.");}catch(e){toast(e.message,true);}};
 $("#exportBtn").onclick=()=>{location.href=`/api/games/${state.gameId}/export`;};
 $("#importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!confirm("Khôi phục từ file JSON và ghi đè toàn bộ dữ liệu trò chơi hiện tại?")){e.target.value="";return;}try{const backup=JSON.parse(await f.text());await post(`/api/games/${state.gameId}/import`,{backup});await openGame(state.gameId);toast("Đã khôi phục dữ liệu và ảnh.");}catch(err){toast(err.message,true);}e.target.value="";};
 boot();
