@@ -84,6 +84,7 @@ async function controlTile(action){
 }
 $("#showQuestion").onclick=()=>controlTile("show-question");
 $("#showAnswer").onclick=()=>controlTile("show-answer");
+$("#hideQuestion").onclick=()=>controlTile("close");
 $("#markUsed").onclick=()=>controlTile("mark-used");
 async function saveGame(){
   state.game.name=$("#gameName").value.trim()||"Party Game 24";
