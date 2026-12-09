@@ -36,7 +36,7 @@ function scoringControls(d,active){
 }
 function render(d){
  if(d.gameMode==="picture"){renderPictureGame(d);return;}
- currentData=d;$("#playName").textContent=d.name;
+ currentData=d;$("#playName").textContent=d.name;document.title=d.name+" · Sân chơi";
  $("#playScores").innerHTML=d.teams.map(t=>`<div class="play-score"><div class="team-name">${esc(t.name)}</div><div class="team-score">${t.score}</div></div>`).join("");
  const active=d.activeQuestion?d.questions.find(x=>x.number===d.activeQuestion):null;
  const selected=!!(active&&active.questionVisible);
