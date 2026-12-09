@@ -447,6 +447,7 @@ app.get("/api/games/:id/export", adminOnly, async (req, res) => {
   } catch (e) { fail(res, 500, e.message); }
 });
 
+app.get("/picture-admin/:id", (_req, res) => res.sendFile(path.join(__dirname, "public", "picture-admin.html")));
 app.get("/admin", (_req, res) => res.sendFile(path.join(__dirname, "public", "admin.html")));
 app.get("/play/:id", (_req, res) => res.sendFile(path.join(__dirname, "public", "play.html")));
 app.get("*", (_req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
