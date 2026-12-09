@@ -36,6 +36,7 @@ function mediaField(i,n,kind,item){
 }
 function mediaDisplay(item){
  if(!item)return '<span class="muted">Chưa thiết lập</span>';
+ if(typeof item==="string")return '<p class="picture-mc-question">'+esc(item)+'</p>';
  return item.type==="image"&&item.url?'<img class="picture-media-preview" src="'+esc(item.url)+'" alt="Nội dung">':'<p class="picture-mc-question">'+esc(item.text||"Chưa thiết lập")+'</p>';
 }
 function render(){
