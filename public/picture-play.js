@@ -7,7 +7,7 @@ function renderPictureGame(d){
  const remaining=active?Math.max(0,Math.ceil((Date.parse(active.startedAt)+active.durationSeconds*1000-Date.now())/1000)):0;
  document.body.classList.add("picture-play-mode");
  document.querySelector(".play-title .eyebrow").textContent="MYSTERY PICTURE CHALLENGE";
- document.querySelector(".play-subtitle").textContent="Mỗi đội có '+count+' mảnh ảnh bí mật · trả lời đúng để mở từng mảnh";
+ document.querySelector(".play-subtitle").textContent="Mỗi đội có "+count+" mảnh ảnh bí mật · trả lời đúng để mở từng mảnh";
  document.querySelector(".play-board-wrap .board-heading h2").textContent="BẢNG ẢNH CÁC ĐỘI";
  $("#playScores").innerHTML=teams.map((t,i)=>'<div class="play-score '+(i===activeIndex?'picture-team-active':'')+'"><div class="team-name">'+pictureEsc(t.name)+'</div><div class="team-score">'+t.score+'</div></div>').join("");
  const result=$("#gameResult");if(d.finishedAt){const ranking=d.finalRanking||teams.slice().sort((a,b)=>b.score-a.score).map((t,i)=>({name:t.name,score:t.score,rank:i+1}));const wins=ranking.filter(x=>x.rank===1);result.innerHTML='<div class="game-result-card"><div class="game-result-kicker">🏆 TRÒ CHƠI ĐÃ KẾT THÚC</div><h2>ĐỘI CHIẾN THẮNG</h2><div class="winner-names">'+wins.map(x=>pictureEsc(x.name)).join(" & ")+'</div><p class="winner-score">'+(wins[0]?.score||0)+' ĐIỂM</p><div class="final-player-ranking">'+ranking.map(x=>'<div class="final-player-row '+(x.rank===1?'winner':'')+'"><span>#'+x.rank+' · '+pictureEsc(x.name)+'</span><strong>'+x.score+' điểm</strong></div>').join("")+'</div></div>';result.classList.remove("hidden");}else result.classList.add("hidden");
