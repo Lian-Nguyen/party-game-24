@@ -119,7 +119,7 @@ function validateGameData(d) {
   const pictureMode = d.gameMode === "picture";
   if (!Array.isArray(d.teams) || d.teams.length < (pictureMode ? 3 : 2) || d.teams.length > 8) throw new Error(pictureMode ? "Chế độ đoán hình cần từ 3 đến 8 đội." : "Trò chơi phải có từ 2 đến 8 đội.");
   if (pictureMode) {
-    const tileCount = [5, 10, 15].includes(Number(d.pictureTileCount)) ? Number(d.pictureTileCount) : 15;
+    const tileCount = Number.isInteger(Number(d.pictureTileCount)) && Number(d.pictureTileCount) >= 1 && Number(d.pictureTileCount) <= 100 ? Number(d.pictureTileCount) : 15;
     d.pictureTileCount = tileCount;
     const existing = Array.isArray(d.pictureTeams) ? d.pictureTeams : [];
     d.pictureTeams = d.teams.map((team, i) => {
