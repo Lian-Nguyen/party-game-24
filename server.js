@@ -91,6 +91,7 @@ function publicGame(game) {
     d.pictureTeams = (d.pictureTeams || []).map(team => ({
       durationSeconds: team.durationSeconds,
       imageAspectRatio: Number(team.imageAspectRatio) > 0 ? Number(team.imageAspectRatio) : 16 / 9,
+      finalImageTiles: d.pictureTurn?.completed ? (team.imageTiles || []) : null,
       tiles: team.tiles.map((tile, index) => ({
         used: !!tile.used, revealed: !!tile.revealed,
         question: tile.question || { type: "text", text: "" },
@@ -354,21 +355,18 @@ app.post("/api/games/:id/picture-control", adminOnly, async (req, res) => {
       if (!turn.completed) return fail(res, 409, "Chỉ có thể công bố điểm sau khi tất cả đội hoàn thành.");
       turn.scoresRevealed = true;
     } else if (action === "next-team") {
-      // Recover safely if an older/stale state did not persist teamFinished:
-      // the MC may advance only after the current team's every tile is used.
-      if (turn.activeTurn) completePictureTurnIfTilesDone(d);
-      if (!turn.activeTurn && !turn.teamFinished) {
-        const currentTiles = d.pictureTeams?.[turn.nextTeamIndex]?.tiles || [];
-        if (currentTiles.length && currentTiles.every(tile => tile.used)) turn.teamFinished = true;
-      }
-      if (turn.activeTurn || !turn.teamFinished) return fail(res, 409, "Đội hiện tại chưa hoàn thành lượt. Hãy sử dụng hết các ô hoặc kết thúc lượt trước.");
-      turn.nextTeamIndex = Math.min(d.teams.length, turn.nextTeamIndex + 1);
+      // MC may move on at any time. Stop the current clock and discard any
+      // unanswered pending question before advancing to the next team.
+      turn.activeTurn = null;
+      turn.pendingTile = null;
       turn.teamFinished = false;
-      if (turn.nextTeamIndex >= d.teams.length) turn.completed = true;
+      turn.nextTeamIndex = Math.min(d.teams.length, Math.max(0, Number(turn.nextTeamIndex) || 0) + 1);
+      if (turn.nextTeamIndex >= d.teams.length) {
+        turn.completed = true;
+        turn.scoresRevealed = false;
+      }
     } else if (action === "start") {
       if (turn.activeTurn) return fail(res, 409, "Hãy kết thúc lượt hiện tại trước.");
-      if (turn.teamFinished) return fail(res, 409, "MC cần chuyển sang đội tiếp theo trước.");
-
       const teamIndex = turn.nextTeamIndex, setup = d.pictureTeams[teamIndex];
       if (teamIndex >= d.teams.length) return fail(res, 409, "Tất cả đội đã hoàn thành lượt.");
       if (!Array.isArray(setup?.imageTiles) || setup.imageTiles.some(tile => !tile?.url)) return fail(res, 400, `Vui lòng tải đủ ${d.pictureTileCount} mảnh ảnh bí mật cho ${d.teams[teamIndex].name}.`);
