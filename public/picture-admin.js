@@ -26,7 +26,7 @@ async function uploadImageTiles(file,teamIndex){
 document.addEventListener("change",e=>{const select=e.target.closest("[data-media-type]");if(!select)return;const {team,tile}=select.dataset,kind=select.dataset.mediaType,image=select.value==="image";const text=$('[data-media-text="'+kind+'"][data-team="'+team+'"][data-tile="'+tile+'"]');const file=$('[data-media-file="'+kind+'"][data-team="'+team+'"][data-tile="'+tile+'"]');if(text)text.hidden=image;if(file)file.hidden=!image;});
 document.addEventListener("change",e=>{const input=e.target.closest("[data-media-file]");if(!input||!input.files[0])return;if(input.files[0].size>8*1024*1024){input.value="";toast("Ảnh tối đa 8 MB.");}});
 function mediaField(i,n,kind,item){
- const image=item?.type==="image",value=image?(item.url||""):(item?.text||"");
+ const image=item?.type==="image",value=image?(item.url||""):(typeof item==="string"?item:(item?.text||""));
  return '<div class="picture-media-field"><label>'+ (kind==="question"?"Câu hỏi":"Đáp án")+
  '<select data-media-type="'+kind+'" data-team="'+i+'" data-tile="'+n+'"><option value="text" '+(!image?"selected":"")+'>Chữ</option><option value="image" '+(image?"selected":"")+'>Ảnh</option></select></label>'+
  '<textarea data-media-text="'+kind+'" data-team="'+i+'" data-tile="'+n+'" rows="2" '+(image?"hidden":"")+' placeholder="Nhập '+(kind==="question"?"câu hỏi":"đáp án")+'">'+(!image?esc(value):"")+'</textarea>'+
