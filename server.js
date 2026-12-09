@@ -60,6 +60,7 @@ function defaultGame(name, mode = "classic") {
   const teams = mode === "picture" ? Array.from({ length: 3 }, (_, i) => ({ name: `Đội ${i + 1}`, score: 0 })) : [{ name: "Đội 1", score: 0 }, { name: "Đội 2", score: 0 }];
   return {
     version: 2, name, gameMode: mode === "picture" ? "picture" : "classic", teams,
+    pictureTileCount: mode === "picture" ? 15 : undefined,
     pictureTeams: mode === "picture" ? teams.map(() => ({ imageTiles: Array(15).fill(null), durationSeconds: 60, tiles: Array.from({ length: 15 }, () => ({ question: { type: "text", text: "" }, answer: { type: "text", text: "" }, answerVisible: false, used: false, revealed: false })) })) : undefined,
     pictureTurn: mode === "picture" ? { nextTeamIndex: 0, activeTurn: null, pendingTile: null, completed: false } : undefined,
     questions: Array.from({ length: 24 }, (_, i) => ({
@@ -118,6 +119,8 @@ function validateGameData(d) {
   const pictureMode = d.gameMode === "picture";
   if (!Array.isArray(d.teams) || d.teams.length < (pictureMode ? 3 : 2) || d.teams.length > 8) throw new Error(pictureMode ? "Chế độ đoán hình cần từ 3 đến 8 đội." : "Trò chơi phải có từ 2 đến 8 đội.");
   if (pictureMode) {
+    const tileCount = [5, 10, 15].includes(Number(d.pictureTileCount)) ? Number(d.pictureTileCount) : 15;
+    d.pictureTileCount = tileCount;
     const existing = Array.isArray(d.pictureTeams) ? d.pictureTeams : [];
     d.pictureTeams = d.teams.map((team, i) => {
       const old = existing[i] || {}, tiles = Array.isArray(old.tiles) ? old.tiles : [];
@@ -125,9 +128,9 @@ function validateGameData(d) {
       const normalizeMedia = item => item?.type === "image" && typeof item.url === "string" && item.url.startsWith("http")
         ? { type: "image", url: item.url }
         : { type: "text", text: clean(item?.text ?? (typeof item === "string" ? item : ""), 10000) };
-      return { imageTiles: Array.from({ length: 15 }, (_, n) => imageTiles[n] && typeof imageTiles[n].url === "string" ? imageTiles[n] : null),
+      return { imageTiles: Array.from({ length: tileCount }, (_, n) => imageTiles[n] && typeof imageTiles[n].url === "string" ? imageTiles[n] : null),
         durationSeconds: Math.max(15, Math.min(3600, Number(old.durationSeconds) || 60)),
-        tiles: Array.from({ length: 15 }, (_, n) => ({ question: normalizeMedia(tiles[n]?.question), answer: normalizeMedia(tiles[n]?.answer),
+        tiles: Array.from({ length: tileCount }, (_, n) => ({ question: normalizeMedia(tiles[n]?.question), answer: normalizeMedia(tiles[n]?.answer),
           answerVisible: !!tiles[n]?.answerVisible, used: !!tiles[n]?.used, revealed: !!tiles[n]?.revealed })) };
     });
     const turn = d.pictureTurn || {};
@@ -276,7 +279,7 @@ app.post("/api/games/:id/picture-action", rateLimit({ windowMs: 10000, limit: 30
       await updateGame(g.id, d); return res.json({ ok: true });
     }
     if (Date.now() >= new Date(turn.activeTurn.startedAt).getTime() + turn.activeTurn.durationSeconds * 1000) return fail(res, 409, "Thời gian của đội đã hết.");
-    if (req.body?.action !== "select-tile" || !Number.isInteger(tileIndex) || tileIndex < 0 || tileIndex >= 15) return fail(res, 400, "Ô ảnh không hợp lệ.");
+    if (req.body?.action !== "select-tile" || !Number.isInteger(tileIndex) || tileIndex < 0 || tileIndex >= d.pictureTileCount) return fail(res, 400, "Ô ảnh không hợp lệ.");
     const team = d.pictureTeams[turn.activeTurn.teamIndex];
     if (!team || team.tiles[tileIndex].used) return fail(res, 409, "Ô này đã được sử dụng.");
     if (turn.pendingTile !== null) return fail(res, 409, "Đang chờ MC xác nhận ô hiện tại.");
@@ -294,8 +297,8 @@ app.post("/api/games/:id/picture-control", adminOnly, async (req, res) => {
       if (turn.activeTurn) return fail(res, 409, "Hãy kết thúc lượt hiện tại trước.");
       const teamIndex = turn.nextTeamIndex, setup = d.pictureTeams[teamIndex];
       if (teamIndex >= d.teams.length) return fail(res, 409, "Tất cả đội đã hoàn thành lượt.");
-      if (!Array.isArray(setup?.imageTiles) || setup.imageTiles.some(tile => !tile?.url)) return fail(res, 400, `Vui lòng tải đủ 15 mảnh ảnh bí mật cho ${d.teams[teamIndex].name}.`);
-      if (setup.tiles.every(t => t.used)) return fail(res, 409, "Đội này đã dùng hết 15 ô.");
+      if (!Array.isArray(setup?.imageTiles) || setup.imageTiles.some(tile => !tile?.url)) return fail(res, 400, `Vui lòng tải đủ ${d.pictureTileCount} mảnh ảnh bí mật cho ${d.teams[teamIndex].name}.`);
+      if (setup.tiles.every(t => t.used)) return fail(res, 409, `Đội này đã dùng hết ${d.pictureTileCount} ô.`);
       turn.activeTurn = { teamIndex, startedAt: new Date().toISOString(), durationSeconds: setup.durationSeconds };
       turn.pendingTile = null;
     } else if (action === "resolve") {
