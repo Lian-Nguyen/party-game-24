@@ -101,8 +101,7 @@ function publicGame(game) {
       const tile = team?.tiles?.[turn.pendingTile];
       if (tile) d.picturePending = { teamIndex: turn.activeTurn.teamIndex, tileIndex: turn.pendingTile,
         question: typeof tile.question === "string" ? { type: "text", text: tile.question } : (tile.question || { type: "text", text: "" }),
-        answer: tile.answerVisible ? (typeof tile.answer === "string" ? { type: "text", text: tile.answer } : (tile.answer || { type: "text", text: "" })) : null,
-        answerVisible: !!tile.answerVisible };
+        answer: null, answerVisible: false };
     } else d.picturePending = null;
   }
   return { id: game.id, updated_at: game.updated_at, ...d };
@@ -271,7 +270,6 @@ app.post("/api/games/:id/picture-action", rateLimit({ windowMs: 10000, limit: 30
     const d = g.data, turn = d.pictureTurn, tileIndex = Number(req.body?.tileIndex), action = clean(req.body?.action, 30);
     if (d.finishedAt) return fail(res, 409, "Trò chơi đã kết thúc.");
     if (d.gameMode !== "picture" || !turn?.activeTurn) return fail(res, 409, "Chưa có đội bắt đầu lượt.");
-    if (Date.now() >= new Date(turn.activeTurn.startedAt).getTime() + turn.activeTurn.durationSeconds * 1000) return fail(res, 409, "Thời gian của đội đã hết.");
     const team = d.pictureTeams[turn.activeTurn.teamIndex];
     if (action === "resolve-tile") {
       if (turn.pendingTile === null || turn.pendingTile === undefined) return fail(res, 409, "Chưa có ô nào đang chờ trả lời.");
@@ -281,6 +279,7 @@ app.post("/api/games/:id/picture-action", rateLimit({ windowMs: 10000, limit: 30
       tile.used = true; tile.revealed = req.body.correct; tile.answerVisible = false; turn.pendingTile = null;
       await updateGame(g.id, d); return res.json({ ok: true, correct: req.body.correct });
     }
+    if (Date.now() >= new Date(turn.activeTurn.startedAt).getTime() + turn.activeTurn.durationSeconds * 1000) return fail(res, 409, "Thời gian của đội đã hết.");
     if (action !== "select-tile" || !Number.isInteger(tileIndex) || tileIndex < 0 || tileIndex >= d.pictureTileCount) return fail(res, 400, "Ô ảnh không hợp lệ.");
     if (!team || team.tiles[tileIndex].used) return fail(res, 409, "Ô này đã được sử dụng.");
     if (turn.pendingTile !== null && turn.pendingTile !== undefined) return fail(res, 409, "Hãy trả lời ô hiện tại trước.");
@@ -301,15 +300,9 @@ app.post("/api/games/:id/picture-control", adminOnly, async (req, res) => {
       if (setup.tiles.every(t => t.used)) return fail(res, 409, `Đội này đã dùng hết ${d.pictureTileCount} ô.`);
       turn.activeTurn = { teamIndex, startedAt: new Date().toISOString(), durationSeconds: setup.durationSeconds };
       turn.pendingTile = null;
-    } else if (action === "resolve") {
-      if (!turn.activeTurn || turn.pendingTile === null) return fail(res, 409, "Chưa có ô nào chờ xác nhận.");
-      const tile = d.pictureTeams[turn.activeTurn.teamIndex].tiles[turn.pendingTile];
-      const hasAnswer = tile.answer?.type === "image" ? !!tile.answer.url : !!String(tile.answer?.text || "").trim();
-      if (hasAnswer && !tile.answerVisible) return fail(res, 409, "Hãy hiển thị đáp án trước khi xác nhận đúng/sai.");
-      tile.used = true; tile.revealed = req.body?.correct === true; tile.answerVisible = false; turn.pendingTile = null;
     } else if (action === "end") {
       if (!turn.activeTurn) return fail(res, 409, "Không có lượt đang chạy.");
-      if (turn.pendingTile !== null) return fail(res, 409, "Hãy xác nhận đúng/sai ô đang chờ.");
+      if (turn.pendingTile !== null) return fail(res, 409, "Đội chơi cần tự chọn ĐÚNG hoặc SAI trên màn hình người chơi trước khi kết thúc lượt.");
       turn.nextTeamIndex = turn.activeTurn.teamIndex + 1; turn.activeTurn = null;
       if (turn.nextTeamIndex >= d.teams.length) turn.completed = true;
     } else return fail(res, 400, "Thao tác không hợp lệ.");
