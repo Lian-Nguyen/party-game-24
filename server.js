@@ -93,6 +93,7 @@ function publicGame(game) {
       imageAspectRatio: Number(team.imageAspectRatio) > 0 ? Number(team.imageAspectRatio) : 16 / 9,
       tiles: team.tiles.map((tile, index) => ({
         used: !!tile.used, revealed: !!tile.revealed,
+        question: tile.question || { type: "text", text: "" },
         image: tile.revealed ? (team.imageTiles?.[index] || null) : null
       }))
     }));
@@ -311,7 +312,13 @@ app.post("/api/games/:id/picture-action", rateLimit({ windowMs: 10000, limit: 30
         d.teams[turn.activeTurn.teamIndex].score += awarded;
         d.scoreHistory = [...(d.scoreHistory || []), { id: crypto.randomUUID(), team: turn.activeTurn.teamIndex, teamName: d.teams[turn.activeTurn.teamIndex].name, delta: awarded, pictureTile: true, tileIndex: resolvedTileIndex, reason: `Tự động cộng ${awarded} điểm · ô ${resolvedTileIndex + 1}`, actor: "Tự động", at: new Date().toISOString() }].slice(-500);
       }
-      await updateGame(g.id, d); return res.json({ ok: true, correct: req.body.correct, awarded, score: d.teams[turn.activeTurn.teamIndex].score });
+      await updateGame(g.id, d);
+      return res.json({
+        ok: true, correct: req.body.correct, awarded,
+        teamIndex: turn.activeTurn.teamIndex, tileIndex: resolvedTileIndex,
+        score: d.teams[turn.activeTurn.teamIndex].score,
+        tileImage: req.body.correct ? (team.imageTiles?.[resolvedTileIndex] || null) : null
+      });
     }
     if (Date.now() >= new Date(turn.activeTurn.startedAt).getTime() + turn.activeTurn.durationSeconds * 1000) return fail(res, 409, "Thời gian của đội đã hết.");
     if (action !== "select-tile" || !Number.isInteger(tileIndex) || tileIndex < 0 || tileIndex >= d.pictureTileCount) return fail(res, 400, "Ô ảnh không hợp lệ.");
