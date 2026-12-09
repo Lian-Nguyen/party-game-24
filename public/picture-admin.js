@@ -9,7 +9,7 @@ async function load(){const row=await api("/api/games/"+id+"/admin");game=row.da
 async function fileData(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob);});}
 async function uploadImageTiles(file,teamIndex,count){
  if(file.size>8*1024*1024)throw Error("Ảnh tối đa 8 MB.");
- const columns=5,rows=count/columns,bitmap=await createImageBitmap(file),ratio=16/9;
+ const columns=Math.min(5,count),rows=Math.ceil(count/columns),bitmap=await createImageBitmap(file),ratio=16/9;
  let sx=0,sy=0,sw=bitmap.width,sh=bitmap.height;
  if(sw/sh>ratio){sw=Math.floor(sh*ratio);sx=Math.floor((bitmap.width-sw)/2);}else{sh=Math.floor(sw/ratio);sy=Math.floor((bitmap.height-sh)/2);}
  const tw=Math.floor(sw/columns),th=Math.floor(sh/rows),tiles=[];
@@ -60,7 +60,7 @@ $("#saveSetup").onclick=async()=>{try{
  await api("/api/games/"+id,{method:"PUT",body:JSON.stringify({data:game})});
  for(let i=0;i<game.teams.length;i++){const file=$('[data-image="'+i+'"]').files[0];if(file)game.pictureTeams[i].imageTiles=await uploadImageTiles(file,i,game.pictureTileCount||15);if(!game.pictureTeams[i].imageTiles?.length||!game.pictureTeams[i].imageTiles.every(x=>x?.url))throw Error("Vui lòng chọn ảnh bí mật cho Đội "+(i+1)+" (cần tải lại ảnh sau khi đổi số ô).");}
  await api("/api/games/"+id,{method:"PUT",body:JSON.stringify({data:game})});await load();toast("Đã lưu thiết lập và ảnh.");}catch(e){toast(e.message);}};
-$("#tileCount").addEventListener("change",()=>{const count=Number($("#tileCount").value);if(![5,10,15].includes(count))return;game.pictureTileCount=count;game.pictureTeams=game.teams.map((_,i)=>{const p=game.pictureTeams[i]||{};return {...p,imageTiles:Array(count).fill(null),tiles:Array.from({length:count},(_,n)=>p.tiles?.[n]||({question:{type:"text",text:""},answer:{type:"text",text:""},answerVisible:false,used:false,revealed:false}))};});render();toast("Đã đổi số ô. Hãy kiểm tra và lưu thiết lập.");});
+$("#tileCount").addEventListener("change",()=>{const count=Number($("#tileCount").value);if(!Number.isInteger(count)||count<1||count>100){toast("Số ô phải từ 1 đến 100.");return;}game.pictureTileCount=count;game.pictureTeams=game.teams.map((_,i)=>{const p=game.pictureTeams[i]||{};return {...p,imageTiles:Array(count).fill(null),tiles:Array.from({length:count},(_,n)=>p.tiles?.[n]||({question:{type:"text",text:""},answer:{type:"text",text:""},answerVisible:false,used:false,revealed:false}))};});render();toast("Đã đổi số ô. Hãy kiểm tra và lưu thiết lập.");});
 $("#addTeam").onclick=()=>{if(game.teams.length>=8)return;game.teams.push({name:"Đội "+(game.teams.length+1),score:0});game.pictureTeams.push({imageTiles:Array(game.pictureTileCount||15).fill(null),durationSeconds:60,tiles:Array.from({length:game.pictureTileCount||15},()=>({question:{type:"text",text:""},answer:{type:"text",text:""},answerVisible:false,used:false,revealed:false}))});render();};
 $("#copyLink").onclick=async()=>{const url=location.origin+"/play/"+id;try{await navigator.clipboard.writeText(url);toast("Đã copy link người chơi.");}catch{prompt("Copy link:",url);}};
 $("#finishGame").onclick=async()=>{if(!confirm("Kết thúc trò chơi và chốt bảng điểm?"))return;try{await post("/api/games/"+id+"/finish");await load();toast("Đã kết thúc trò chơi.");}catch(e){toast(e.message);}};
