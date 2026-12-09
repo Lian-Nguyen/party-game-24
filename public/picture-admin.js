@@ -2,7 +2,7 @@ const $=s=>document.querySelector(s),id=location.pathname.split("/").pop();
 let game=null,polling=false,timer=null,savingSetup=false;
 async function api(url,options={}){const r=await fetch(url,{credentials:"same-origin",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Có lỗi xảy ra.");return d;}
 const post=(url,body={})=>api(url,{method:"POST",body:JSON.stringify(body)});
-function toast(s){$("#status").textContent=s;}
+function toast(s){const el=$("#status");el.textContent=s;el.dataset.state=s.startsWith("✓")?"success":s.startsWith("Không lưu được")?"error":s.startsWith("Đang")?"loading":"info";el.classList.toggle("is-visible",!!s);}
 function fmt(s){return Math.floor(s/60).toString().padStart(2,"0")+":"+(s%60).toString().padStart(2,"0");}
 let lastUpdated=null;
 async function load(){const row=await api("/api/games/"+id+"/admin");game=row.data;lastUpdated=row.updated_at;if(game.gameMode!=="picture")throw Error("Đây không phải trò chơi Đoán hình.");const count=Number(game.pictureTileCount)||15;game.pictureTeams=Array.from({length:game.teams.length},(_,i)=>{const p=game.pictureTeams?.[i]||{};return {...p,imageTiles:Array.isArray(p.imageTiles)?p.imageTiles:Array(count).fill(null),tiles:Array.from({length:count},(_,n)=>p.tiles?.[n]||({question:{type:"text",text:""},points:10,used:false,revealed:false}))};});render();}

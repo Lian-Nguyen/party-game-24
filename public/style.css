@@ -411,3 +411,11 @@
  .picture-question-modal .picture-self-judge{gap:8px}
  .picture-question-modal .picture-self-judge .btn{min-height:56px}
 }
+
+
+/* Always-visible feedback for long Mystery Picture setup forms */
+.picture-save-toast{position:fixed;top:16px;left:50%;z-index:1000;width:min(560px,calc(100vw - 28px));padding:13px 18px;margin:0;border:1px solid #54708f;border-radius:12px;background:#17243a;color:#f5f7ff;font-size:14px;font-weight:750;line-height:1.45;text-align:center;box-shadow:0 12px 36px #0008;opacity:0;visibility:hidden;transform:translate(-50%,-12px);transition:opacity .18s,transform .18s,visibility .18s;pointer-events:none}
+.picture-save-toast.is-visible{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.picture-save-toast[data-state=success]{background:#123b32;border-color:#2d9b76;color:#baf7dc}
+.picture-save-toast[data-state=error]{background:#481f2a;border-color:#c34b63;color:#ffe0e6}
+.picture-save-toast[data-state=loading]{background:#26344d;border-color:#6d8db9;color:#e0ecff}
