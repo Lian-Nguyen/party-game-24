@@ -90,6 +90,7 @@ function publicGame(game) {
   if (d.gameMode === "picture") {
     d.pictureTeams = (d.pictureTeams || []).map(team => ({
       durationSeconds: team.durationSeconds,
+      imageAspectRatio: Number(team.imageAspectRatio) > 0 ? Number(team.imageAspectRatio) : 16 / 9,
       tiles: team.tiles.map((tile, index) => ({
         used: !!tile.used, revealed: !!tile.revealed,
         image: tile.revealed ? (team.imageTiles?.[index] || null) : null
@@ -105,6 +106,19 @@ function publicGame(game) {
     } else d.picturePending = null;
   }
   return { id: game.id, updated_at: game.updated_at, ...d };
+}
+function expirePictureTurnIfNeeded(data) {
+  const turn = data?.pictureTurn, active = turn?.activeTurn;
+  if (data?.gameMode !== "picture" || !active) return false;
+  const deadline = new Date(active.startedAt).getTime() + Number(active.durationSeconds) * 1000;
+  if (!Number.isFinite(deadline) || Date.now() < deadline) return false;
+  if (Number.isInteger(turn.pendingTile)) {
+    const tile = data.pictureTeams?.[active.teamIndex]?.tiles?.[turn.pendingTile];
+    if (tile && !tile.used) { tile.used = true; tile.revealed = false; tile.answerVisible = false; }
+    turn.pendingTile = null;
+    return true;
+  }
+  return false;
 }
 async function updateGame(id, data) {
   const { data: updated, error } = await supabase.from("games")
@@ -128,6 +142,7 @@ function validateGameData(d) {
         ? { type: "image", url: item.url }
         : { type: "text", text: clean(item?.text ?? (typeof item === "string" ? item : ""), 10000) };
       return { imageTiles: Array.from({ length: tileCount }, (_, n) => imageTiles[n] && typeof imageTiles[n].url === "string" ? imageTiles[n] : null),
+        imageAspectRatio: Number.isFinite(Number(old.imageAspectRatio)) && Number(old.imageAspectRatio) > 0 ? Number(old.imageAspectRatio) : 16 / 9,
         durationSeconds: Math.max(15, Math.min(3600, Number(old.durationSeconds) || 60)),
         tiles: Array.from({ length: tileCount }, (_, n) => ({ question: normalizeMedia(tiles[n]?.question), answer: normalizeMedia(tiles[n]?.answer),
           answerVisible: !!tiles[n]?.answerVisible, used: !!tiles[n]?.used, revealed: !!tiles[n]?.revealed })) };
@@ -217,12 +232,18 @@ app.post("/api/games", adminOnly, async (req, res) => {
   } catch (e) { fail(res, 400, e.message); }
 });
 app.get("/api/games/:id/admin", adminOnly, async (req, res) => {
-  try { const g = await getGame(req.params.id); if (!g) return fail(res, 404, "Không tìm thấy trò chơi."); res.json(g); }
-  catch (e) { fail(res, 500, e.message); }
+  try {
+    let g = await getGame(req.params.id); if (!g) return fail(res, 404, "Không tìm thấy trò chơi.");
+    if (expirePictureTurnIfNeeded(g.data)) g = await updateGame(g.id, g.data);
+    res.json(g);
+  } catch (e) { fail(res, 500, e.message); }
 });
 app.get("/api/games/:id/public", async (req, res) => {
-  try { const g = await getGame(req.params.id); if (!g) return fail(res, 404, "Không tìm thấy trò chơi."); res.set("Cache-Control", "no-store").json(publicGame(g)); }
-  catch (e) { fail(res, 500, "Không thể tải trò chơi."); }
+  try {
+    let g = await getGame(req.params.id); if (!g) return fail(res, 404, "Không tìm thấy trò chơi.");
+    if (expirePictureTurnIfNeeded(g.data)) g = await updateGame(g.id, g.data);
+    res.set("Cache-Control", "no-store").json(publicGame(g));
+  } catch (e) { fail(res, 500, "Không thể tải trò chơi."); }
 });
 app.put("/api/games/:id", adminOnly, async (req, res) => {
   try {
@@ -272,7 +293,13 @@ app.post("/api/games/:id/picture-action", rateLimit({ windowMs: 10000, limit: 30
     if (d.gameMode !== "picture" || !turn?.activeTurn) return fail(res, 409, "Chưa có đội bắt đầu lượt.");
     const team = d.pictureTeams[turn.activeTurn.teamIndex];
     if (action === "resolve-tile") {
-      if (turn.pendingTile === null || turn.pendingTile === undefined) return fail(res, 409, "Chưa có ô nào đang chờ trả lời.");
+      if (turn.pendingTile === null || turn.pendingTile === undefined) return fail(res, 409, "Ô này đã hết thời gian hoặc đã được xử lý.");
+      const deadline = new Date(turn.activeTurn.startedAt).getTime() + Number(turn.activeTurn.durationSeconds) * 1000;
+      if (Date.now() >= deadline) {
+        expirePictureTurnIfNeeded(d);
+        await updateGame(g.id, d);
+        return fail(res, 409, "Đã hết thời gian. Ô này tự động tính là SAI và đã bị khóa.");
+      }
       if (typeof req.body?.correct !== "boolean") return fail(res, 400, "Vui lòng chọn Đúng hoặc Sai.");
       const tile = team?.tiles?.[turn.pendingTile];
       if (!tile || tile.used) return fail(res, 409, "Ô này đã được xử lý.");

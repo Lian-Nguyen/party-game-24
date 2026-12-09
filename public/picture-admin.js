@@ -9,12 +9,16 @@ async function load(){const row=await api("/api/games/"+id+"/admin");game=row.da
 async function fileData(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob);});}
 async function uploadImageTiles(file,teamIndex,count){
  if(file.size>8*1024*1024)throw Error("Ảnh tối đa 8 MB.");
- const columns=Math.min(5,count),rows=Math.ceil(count/columns),bitmap=await createImageBitmap(file),ratio=16/9;
- let sx=0,sy=0,sw=bitmap.width,sh=bitmap.height;
- if(sw/sh>ratio){sw=Math.floor(sh*ratio);sx=Math.floor((bitmap.width-sw)/2);}else{sh=Math.floor(sw/ratio);sy=Math.floor((bitmap.height-sh)/2);}
- const th=Math.floor(sh/rows),tiles=[];
- for(let n=0;n<count;n++){const row=Math.floor(n/columns),col=n%columns,rowCount=Math.min(columns,count-row*columns),tw=Math.floor(sw/rowCount),canvas=document.createElement("canvas");canvas.width=tw;canvas.height=th;canvas.getContext("2d").drawImage(bitmap,sx+col*tw,sy+row*th,tw,th,0,0,tw,th);const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.9));if(!blob)throw Error("Không thể xử lý ảnh.");const uploaded=await post("/api/games/"+id+"/image",{dataUrl:await fileData(blob),label:"mystery-team-"+(teamIndex+1)+"-tile-"+(n+1)});tiles.push(uploaded);}
- bitmap.close();return tiles;
+ const columns=Math.min(5,count),rows=Math.ceil(count/columns),bitmap=await createImageBitmap(file),aspectRatio=bitmap.width/bitmap.height;
+ const sw=bitmap.width,sh=bitmap.height,th=sh/rows,tiles=[];
+ for(let n=0;n<count;n++){
+  const row=Math.floor(n/columns),col=n%columns,rowCount=Math.min(columns,count-row*columns),left=Math.round(sw*col/rowCount),right=Math.round(sw*(col+1)/rowCount),top=Math.round(sh*row/rows),bottom=Math.round(sh*(row+1)/rows),canvas=document.createElement("canvas");
+  canvas.width=Math.max(1,right-left);canvas.height=Math.max(1,bottom-top);
+  canvas.getContext("2d").drawImage(bitmap,left,top,right-left,bottom-top,0,0,canvas.width,canvas.height);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.92));if(!blob)throw Error("Không thể xử lý ảnh.");
+  const uploaded=await post("/api/games/"+id+"/image",{dataUrl:await fileData(blob),label:"mystery-team-"+(teamIndex+1)+"-tile-"+(n+1)});tiles.push(uploaded);
+ }
+ bitmap.close();return {tiles,aspectRatio};
 }
 document.addEventListener("change",e=>{const select=e.target.closest("[data-media-type]");if(!select)return;const {team,tile}=select.dataset,kind=select.dataset.mediaType,image=select.value==="image";const text=$('[data-media-text="'+kind+'"][data-team="'+team+'"][data-tile="'+tile+'"]');const file=$('[data-media-file="'+kind+'"][data-team="'+team+'"][data-tile="'+tile+'"]');if(text)text.hidden=image;if(file)file.hidden=!image;});
 document.addEventListener("change",e=>{const input=e.target.closest("[data-media-file]");if(!input||!input.files[0])return;if(input.files[0].size>8*1024*1024){input.value="";toast("Ảnh tối đa 8 MB.");}});
@@ -86,7 +90,7 @@ $("#saveSetup").onclick=async()=>{
    const file=$('[data-image="'+i+'"]').files[0];
    if(file){
     toast("Đang xử lý ảnh bí mật cho "+game.teams[i].name+"...");
-    game.pictureTeams[i].imageTiles=await uploadImageTiles(file,i,game.pictureTileCount||15);
+    const uploadedImage=await uploadImageTiles(file,i,game.pictureTileCount||15);game.pictureTeams[i].imageTiles=uploadedImage.tiles;game.pictureTeams[i].imageAspectRatio=uploadedImage.aspectRatio;
    }
    if(!Array.isArray(game.pictureTeams[i].imageTiles)||game.pictureTeams[i].imageTiles.length!==(game.pictureTileCount||15)||!game.pictureTeams[i].imageTiles.every(x=>x?.url)){
     throw Error("Thiếu ảnh bí mật của "+game.teams[i].name+". Vui lòng chọn ảnh cho đội này rồi lưu lại.");
