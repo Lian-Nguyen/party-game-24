@@ -264,3 +264,8 @@
  .picture-tile{aspect-ratio:1.55}
  .picture-mc-top{align-items:flex-start;flex-direction:column}
 }
+
+.picture-admin-mosaic{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;overflow:hidden;border-radius:10px;margin-top:12px;background:#080d18}
+.picture-admin-mosaic img,.picture-admin-mosaic span{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:#18243a}
+.picture-tile{aspect-ratio:1;position:relative}
+.picture-tile img{position:absolute;display:block;width:500%;height:300%;max-width:none;max-height:none;object-fit:cover}
