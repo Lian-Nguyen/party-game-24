@@ -99,8 +99,8 @@ function publicGame(game) {
       const team = game.data.pictureTeams?.[turn.activeTurn.teamIndex];
       const tile = team?.tiles?.[turn.pendingTile];
       if (tile) d.picturePending = { teamIndex: turn.activeTurn.teamIndex, tileIndex: turn.pendingTile,
-        question: tile.question || { type: "text", text: "" },
-        answer: tile.answerVisible ? (tile.answer || { type: "text", text: "" }) : null,
+        question: typeof tile.question === "string" ? { type: "text", text: tile.question } : (tile.question || { type: "text", text: "" }),
+        answer: tile.answerVisible ? (typeof tile.answer === "string" ? { type: "text", text: tile.answer } : (tile.answer || { type: "text", text: "" })) : null,
         answerVisible: !!tile.answerVisible };
     } else d.picturePending = null;
   }
