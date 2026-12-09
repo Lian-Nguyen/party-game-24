@@ -62,7 +62,7 @@ function defaultGame(name, mode = "classic") {
     version: 2, name, gameMode: mode === "picture" ? "picture" : "classic", teams,
     pictureTileCount: mode === "picture" ? 15 : undefined,
     pictureTeams: mode === "picture" ? teams.map(() => ({ imageTiles: Array(15).fill(null), durationSeconds: 60, tiles: Array.from({ length: 15 }, () => ({ question: { type: "text", text: "" }, answer: { type: "text", text: "" }, points: 10, answerVisible: false, used: false, revealed: false })) })) : undefined,
-    pictureTurn: mode === "picture" ? { nextTeamIndex: 0, activeTurn: null, pendingTile: null, completed: false, scoresRevealed: false } : undefined,
+    pictureTurn: mode === "picture" ? { nextTeamIndex: 0, activeTurn: null, pendingTile: null, completed: false, scoresRevealed: false, teamFinished: false } : undefined,
     questions: Array.from({ length: 24 }, (_, i) => ({
       number: i + 1, playMode: "score", question: { type: "text", text: "" }, answer: { type: "text", text: "" },
       used: false, questionVisible: false, answerVisible: false, scoreAwarded: false,
@@ -118,9 +118,8 @@ function completePictureTurnIfTilesDone(data) {
   if (!active) return false;
   const tiles = data.pictureTeams?.[active.teamIndex]?.tiles || [];
   if (!tiles.length || !tiles.every(tile => tile.used)) return false;
-  turn.nextTeamIndex = active.teamIndex + 1;
-  turn.activeTurn = null; turn.pendingTile = null;
-  if (turn.nextTeamIndex >= data.teams.length) turn.completed = true;
+  // The team clock stops, but only the MC may advance to the next team.
+  turn.activeTurn = null; turn.pendingTile = null; turn.teamFinished = true;
   return true;
 }
 function expirePictureTurnIfNeeded(data) {
@@ -167,7 +166,7 @@ function validateGameData(d) {
     const turn = d.pictureTurn || {};
     d.pictureTurn = { nextTeamIndex: Math.max(0, Math.min(d.teams.length, Number(turn.nextTeamIndex) || 0)),
       activeTurn: turn.activeTurn && Number.isInteger(Number(turn.activeTurn.teamIndex)) ? turn.activeTurn : null,
-      pendingTile: turn.pendingTile !== null && turn.pendingTile !== undefined && Number.isInteger(Number(turn.pendingTile)) ? Number(turn.pendingTile) : null, completed: !!turn.completed, scoresRevealed: !!turn.scoresRevealed };
+      pendingTile: turn.pendingTile !== null && turn.pendingTile !== undefined && Number.isInteger(Number(turn.pendingTile)) ? Number(turn.pendingTile) : null, completed: !!turn.completed, scoresRevealed: !!turn.scoresRevealed, teamFinished: !!turn.teamFinished };
   }
   d.teams.forEach(t => {
     if (!t || !clean(t.name, 40) || !Number.isFinite(Number(t.score))) throw new Error("Tên đội hoặc điểm không hợp lệ.");
@@ -277,7 +276,7 @@ app.post("/api/games/:id/duplicate", adminOnly, async (req, res) => {
     copy.name = clean(req.body?.name, 100) || `${copy.name} - Bản sao`;
     if (copy.gameMode === "picture") {
       copy.pictureTeams.forEach(team => team.tiles.forEach(tile => { tile.used = false; tile.revealed = false; tile.answerVisible = false; }));
-      copy.pictureTurn = { nextTeamIndex: 0, activeTurn: null, pendingTile: null, completed: false, scoresRevealed: false };
+      copy.pictureTurn = { nextTeamIndex: 0, activeTurn: null, pendingTile: null, completed: false, scoresRevealed: false, teamFinished: false };
     }
     copy.teams.forEach((t, i) => { t.score = 0; });
     copy.questions.forEach(q => { q.used = false; q.questionVisible = false; q.answerVisible = false; q.scoreAwarded = false; });
@@ -354,19 +353,27 @@ app.post("/api/games/:id/picture-control", adminOnly, async (req, res) => {
     if (action === "reveal-scores") {
       if (!turn.completed) return fail(res, 409, "Chỉ có thể công bố điểm sau khi tất cả đội hoàn thành.");
       turn.scoresRevealed = true;
+    } else if (action === "next-team") {
+      if (turn.activeTurn || !turn.teamFinished) return fail(res, 409, "Đội hiện tại chưa hoàn thành lượt.");
+      turn.nextTeamIndex = Math.min(d.teams.length, turn.nextTeamIndex + 1);
+      turn.teamFinished = false;
+      if (turn.nextTeamIndex >= d.teams.length) turn.completed = true;
     } else if (action === "start") {
       if (turn.activeTurn) return fail(res, 409, "Hãy kết thúc lượt hiện tại trước.");
+      if (turn.teamFinished) return fail(res, 409, "MC cần chuyển sang đội tiếp theo trước.");
+
       const teamIndex = turn.nextTeamIndex, setup = d.pictureTeams[teamIndex];
       if (teamIndex >= d.teams.length) return fail(res, 409, "Tất cả đội đã hoàn thành lượt.");
       if (!Array.isArray(setup?.imageTiles) || setup.imageTiles.some(tile => !tile?.url)) return fail(res, 400, `Vui lòng tải đủ ${d.pictureTileCount} mảnh ảnh bí mật cho ${d.teams[teamIndex].name}.`);
       if (setup.tiles.every(t => t.used)) return fail(res, 409, `Đội này đã dùng hết ${d.pictureTileCount} ô.`);
       turn.activeTurn = { teamIndex, startedAt: new Date().toISOString(), durationSeconds: setup.durationSeconds };
-      turn.pendingTile = null; turn.scoresRevealed = false;
+      turn.pendingTile = null; turn.scoresRevealed = false; turn.teamFinished = false;
     } else if (action === "end") {
       if (!turn.activeTurn) return fail(res, 409, "Không có lượt đang chạy.");
       if (turn.pendingTile !== null) return fail(res, 409, "Đội chơi cần tự chọn ĐÚNG hoặc SAI trên màn hình người chơi trước khi kết thúc lượt.");
-      turn.nextTeamIndex = turn.activeTurn.teamIndex + 1; turn.activeTurn = null;
-      if (turn.nextTeamIndex >= d.teams.length) turn.completed = true;
+      turn.activeTurn = null;
+      turn.nextTeamIndex = turn.activeTurn?.teamIndex ?? turn.nextTeamIndex;
+      turn.teamFinished = true;
     } else return fail(res, 400, "Thao tác không hợp lệ.");
     await updateGame(g.id, d); res.json({ ok: true });
   } catch (e) { fail(res, 400, e.message); }
@@ -517,7 +524,7 @@ app.post("/api/games/:id/new-round", adminOnly, async (req, res) => {
     d.questions.forEach(q => { q.used = false; q.questionVisible = false; q.answerVisible = false; q.scoreAwarded = false; });
     if (d.gameMode === "picture") {
       d.pictureTeams.forEach(team => team.tiles.forEach(tile => { tile.used = false; tile.revealed = false; tile.answerVisible = false; }));
-      d.pictureTurn = { nextTeamIndex: 0, activeTurn: null, pendingTile: null, completed: false, scoresRevealed: false };
+      d.pictureTurn = { nextTeamIndex: 0, activeTurn: null, pendingTile: null, completed: false, scoresRevealed: false, teamFinished: false };
     }
     d.activeQuestion = null; d.scoreHistory = []; d.finishedAt = null; d.finalRanking = null;
     await updateGame(g.id, d); res.json({ ok: true });
