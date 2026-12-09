@@ -236,7 +236,7 @@ app.post("/api/games/:id/duplicate", adminOnly, async (req, res) => {
     const copy = structuredClone(source.data);
     copy.name = clean(req.body?.name, 100) || `${copy.name} - Bản sao`;
     if (copy.gameMode === "picture") {
-      copy.pictureTeams.forEach(team => team.tiles.forEach(tile => { tile.used = false; tile.revealed = false; }));
+      copy.pictureTeams.forEach(team => team.tiles.forEach(tile => { tile.used = false; tile.revealed = false; tile.answerVisible = false; }));
       copy.pictureTurn = { nextTeamIndex: 0, activeTurn: null, pendingTile: null, completed: false };
     }
     copy.teams.forEach((t, i) => { t.score = 0; });
@@ -280,6 +280,7 @@ app.post("/api/games/:id/picture-action", rateLimit({ windowMs: 10000, limit: 30
     const team = d.pictureTeams[turn.activeTurn.teamIndex];
     if (!team || team.tiles[tileIndex].used) return fail(res, 409, "Ô này đã được sử dụng.");
     if (turn.pendingTile !== null) return fail(res, 409, "Đang chờ MC xác nhận ô hiện tại.");
+    team.tiles[tileIndex].answerVisible = false;
     turn.pendingTile = tileIndex;
     await updateGame(g.id, d); res.json({ ok: true });
   } catch (e) { fail(res, 400, e.message); }
@@ -442,7 +443,7 @@ app.post("/api/games/:id/new-round", adminOnly, async (req, res) => {
     d.teams.forEach(t => t.score = 0);
     d.questions.forEach(q => { q.used = false; q.questionVisible = false; q.answerVisible = false; q.scoreAwarded = false; });
     if (d.gameMode === "picture") {
-      d.pictureTeams.forEach(team => team.tiles.forEach(tile => { tile.used = false; tile.revealed = false; }));
+      d.pictureTeams.forEach(team => team.tiles.forEach(tile => { tile.used = false; tile.revealed = false; tile.answerVisible = false; }));
       d.pictureTurn = { nextTeamIndex: 0, activeTurn: null, pendingTile: null, completed: false };
     }
     d.activeQuestion = null; d.scoreHistory = []; d.finishedAt = null; d.finalRanking = null;
