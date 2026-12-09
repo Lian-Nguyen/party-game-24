@@ -354,7 +354,14 @@ app.post("/api/games/:id/picture-control", adminOnly, async (req, res) => {
       if (!turn.completed) return fail(res, 409, "Chỉ có thể công bố điểm sau khi tất cả đội hoàn thành.");
       turn.scoresRevealed = true;
     } else if (action === "next-team") {
-      if (turn.activeTurn || !turn.teamFinished) return fail(res, 409, "Đội hiện tại chưa hoàn thành lượt.");
+      // Recover safely if an older/stale state did not persist teamFinished:
+      // the MC may advance only after the current team's every tile is used.
+      if (turn.activeTurn) completePictureTurnIfTilesDone(d);
+      if (!turn.activeTurn && !turn.teamFinished) {
+        const currentTiles = d.pictureTeams?.[turn.nextTeamIndex]?.tiles || [];
+        if (currentTiles.length && currentTiles.every(tile => tile.used)) turn.teamFinished = true;
+      }
+      if (turn.activeTurn || !turn.teamFinished) return fail(res, 409, "Đội hiện tại chưa hoàn thành lượt. Hãy sử dụng hết các ô hoặc kết thúc lượt trước.");
       turn.nextTeamIndex = Math.min(d.teams.length, turn.nextTeamIndex + 1);
       turn.teamFinished = false;
       if (turn.nextTeamIndex >= d.teams.length) turn.completed = true;
