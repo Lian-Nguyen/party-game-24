@@ -3,7 +3,7 @@ let pictureTimer=null,pictureActionBusy=false;
 function pictureClock(n){return Math.floor(n/60).toString().padStart(2,"0")+":"+String(n%60).padStart(2,"0");}
 function pictureMedia(item){if(!item)return "";if(item.type==="image"&&item.url)return '<img class="picture-question-image" src="'+pictureEsc(item.url)+'" alt="Nội dung câu hỏi">';return '<div class="picture-question-text">'+pictureEsc(item.text||"")+'</div>';}
 function renderPictureGame(d){
- const teams=d.teams||[],turn=d.pictureTurn||{},active=turn.activeTurn,activeIndex=active?active.teamIndex:-1,count=[5,10,15].includes(Number(d.pictureTileCount))?Number(d.pictureTileCount):15,columns=5,rows=count/5;
+ const teams=d.teams||[],turn=d.pictureTurn||{},active=turn.activeTurn,activeIndex=active?active.teamIndex:-1,count=Number.isInteger(Number(d.pictureTileCount))&&Number(d.pictureTileCount)>=1&&Number(d.pictureTileCount)<=100?Number(d.pictureTileCount):15,columns=Math.min(5,count),rows=Math.ceil(count/columns);
  const remaining=active?Math.max(0,Math.ceil((Date.parse(active.startedAt)+active.durationSeconds*1000-Date.now())/1000)):0;
  document.body.classList.add("picture-play-mode");
  document.querySelector(".play-title .eyebrow").textContent="MYSTERY PICTURE CHALLENGE";
