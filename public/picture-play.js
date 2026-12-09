@@ -5,6 +5,8 @@ function pictureClock(n){return Math.floor(n/60).toString().padStart(2,"0")+":"+
 function pictureMedia(item){if(!item)return "";if(item.type==="image"&&item.url)return '<img class="picture-question-image" src="'+pictureEsc(item.url)+'" alt="Câu hỏi">';return '<div class="picture-question-text">'+pictureEsc(item.text||"")+'</div>';}
 async function pictureSend(action,extra={}){const r=await fetch("/api/games/"+location.pathname.split("/").pop()+"/picture-action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...extra})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Không thể cập nhật lượt chơi.");lastUpdated=null;return d;}
 function renderPictureGame(d){
+ $("#playName").textContent=d.name||"";
+ document.title=(d.name||"Trò chơi")+" · Sân chơi";
  window.currentPictureData=d;
  // Preload question media only. Secret-picture slices stay private until a correct answer.
  const activeQuestionTiles=d.pictureTeams?.[d.pictureTurn?.activeTurn?.teamIndex]?.tiles||[];
