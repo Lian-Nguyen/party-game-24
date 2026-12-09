@@ -9,7 +9,7 @@ async function load(){const row=await api("/api/games/"+id+"/admin");game=row.da
 async function fileData(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob);});}
 async function uploadImageTiles(file,teamIndex,count){
  if(file.size>8*1024*1024)throw Error("Ảnh tối đa 8 MB.");
- const columns=count===5?3:count===10?4:5,rows=Math.ceil(count/columns),bitmap=await createImageBitmap(file),ratio=columns/rows;
+ const columns=5,rows=count/columns,bitmap=await createImageBitmap(file),ratio=columns/rows;
  let sx=0,sy=0,sw=bitmap.width,sh=bitmap.height;
  if(sw/sh>ratio){sw=Math.floor(sh*ratio);sx=Math.floor((bitmap.width-sw)/2);}else{sh=Math.floor(sw/ratio);sy=Math.floor((bitmap.height-sh)/2);}
  const tw=Math.floor(sw/columns),th=Math.floor(sh/rows),tiles=[];
