@@ -60,7 +60,7 @@ function defaultGame(name, mode = "classic") {
   const teams = mode === "picture" ? Array.from({ length: 3 }, (_, i) => ({ name: `Đội ${i + 1}`, score: 0 })) : [{ name: "Đội 1", score: 0 }, { name: "Đội 2", score: 0 }];
   return {
     version: 2, name, gameMode: mode === "picture" ? "picture" : "classic", teams,
-    pictureTeams: mode === "picture" ? teams.map(() => ({ imageTiles: Array(15).fill(null), durationSeconds: 60, tiles: Array.from({ length: 15 }, () => ({ used: false, revealed: false })) })) : undefined,
+    pictureTeams: mode === "picture" ? teams.map(() => ({ imageTiles: Array(15).fill(null), durationSeconds: 60, tiles: Array.from({ length: 15 }, () => ({ question: "", used: false, revealed: false })) })) : undefined,
     pictureTurn: mode === "picture" ? { nextTeamIndex: 0, activeTurn: null, pendingTile: null, completed: false } : undefined,
     questions: Array.from({ length: 24 }, (_, i) => ({
       number: i + 1, playMode: "score", question: { type: "text", text: "" }, answer: { type: "text", text: "" },
@@ -90,7 +90,7 @@ function publicGame(game) {
     d.pictureTeams = (d.pictureTeams || []).map(team => ({
       durationSeconds: team.durationSeconds,
       tiles: team.tiles.map((tile, index) => ({
-        used: !!tile.used, revealed: !!tile.revealed,
+        question: clean(tile.question, 1000), used: !!tile.used, revealed: !!tile.revealed,
         image: tile.revealed ? (team.imageTiles?.[index] || null) : null
       }))
     }));
@@ -115,7 +115,7 @@ function validateGameData(d) {
       const imageTiles = Array.isArray(old.imageTiles) ? old.imageTiles : [];
       return { imageTiles: Array.from({ length: 15 }, (_, n) => imageTiles[n] && typeof imageTiles[n].url === "string" ? imageTiles[n] : null),
         durationSeconds: Math.max(15, Math.min(3600, Number(old.durationSeconds) || 60)),
-        tiles: Array.from({ length: 15 }, (_, n) => ({ used: !!tiles[n]?.used, revealed: !!tiles[n]?.revealed })) };
+        tiles: Array.from({ length: 15 }, (_, n) => ({ question: clean(tiles[n]?.question, 1000), used: !!tiles[n]?.used, revealed: !!tiles[n]?.revealed })) };
     });
     const turn = d.pictureTurn || {};
     d.pictureTurn = { nextTeamIndex: Math.max(0, Math.min(d.teams.length, Number(turn.nextTeamIndex) || 0)),
