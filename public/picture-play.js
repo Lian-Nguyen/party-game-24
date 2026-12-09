@@ -7,7 +7,8 @@ async function pictureSend(action,extra={}){const r=await fetch("/api/games/"+lo
 function renderPictureGame(d){
  window.currentPictureData=d;
  // Preload question media only. Secret-picture slices stay private until a correct answer.
- (d.pictureTeams||[]).forEach(team=>(team.tiles||[]).forEach(tile=>{const q=tile.question;if(q?.type==="image"&&q.url&&!pictureQuestionImageCache.has(q.url)){pictureQuestionImageCache.add(q.url);const img=new Image();img.src=q.url;}}));
+ const activeQuestionTiles=d.pictureTeams?.[d.pictureTurn?.activeTurn?.teamIndex]?.tiles||[];
+ activeQuestionTiles.forEach(tile=>{const q=tile.question;if(q?.type==="image"&&q.url&&!pictureQuestionImageCache.has(q.url)){pictureQuestionImageCache.add(q.url);const img=new Image();img.src=q.url;}});
  document.querySelectorAll(".picture-question-overlay").forEach(overlay=>overlay.remove());
  const teams=d.teams||[],turn=d.pictureTurn||{},active=turn.activeTurn,activeIndex=active?active.teamIndex:-1,count=Number.isInteger(Number(d.pictureTileCount))&&Number(d.pictureTileCount)>=1&&Number(d.pictureTileCount)<=100?Number(d.pictureTileCount):15,columns=Math.min(5,count),rows=Math.ceil(count/columns);
  const remaining=active?Math.max(0,Math.ceil((Date.parse(active.startedAt)+active.durationSeconds*1000-Date.now())/1000)):0,pending=d.picturePending,visibleTeamIndex=active?activeIndex:(turn.completed?-1:Math.max(0,Math.min(Number(turn.nextTeamIndex)||0,teams.length-1)));
