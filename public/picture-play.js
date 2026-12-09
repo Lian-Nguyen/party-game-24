@@ -2,7 +2,7 @@ const pictureEsc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;"
 let pictureTimer=null,pictureActionBusy=false,pictureTimeoutRefreshSent=false;
 function pictureClock(n){return Math.floor(n/60).toString().padStart(2,"0")+":"+String(n%60).padStart(2,"0");}
 function pictureMedia(item){if(!item)return "";if(item.type==="image"&&item.url)return '<img class="picture-question-image" src="'+pictureEsc(item.url)+'" alt="Câu hỏi">';return '<div class="picture-question-text">'+pictureEsc(item.text||"")+'</div>';}
-async function pictureSend(action,extra={}){const r=await fetch("/api/games/"+location.pathname.split("/").pop()+"/picture-action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...extra})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Không thể cập nhật lượt chơi.");lastUpdated=null;await load(true);}
+async function pictureSend(action,extra={}){const r=await fetch("/api/games/"+location.pathname.split("/").pop()+"/picture-action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...extra})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Không thể cập nhật lượt chơi.");lastUpdated=null;return d;}
 function renderPictureGame(d){
  const teams=d.teams||[],turn=d.pictureTurn||{},active=turn.activeTurn,activeIndex=active?active.teamIndex:-1,count=Number.isInteger(Number(d.pictureTileCount))&&Number(d.pictureTileCount)>=1&&Number(d.pictureTileCount)<=100?Number(d.pictureTileCount):15,columns=Math.min(5,count),rows=Math.ceil(count/columns);
  const remaining=active?Math.max(0,Math.ceil((Date.parse(active.startedAt)+active.durationSeconds*1000-Date.now())/1000)):0,pending=d.picturePending,visibleTeamIndex=active?activeIndex:(turn.completed?-1:Math.max(0,Math.min(Number(turn.nextTeamIndex)||0,teams.length-1)));
@@ -25,7 +25,18 @@ function renderPictureGame(d){
  else info.innerHTML='<strong>'+(turn.completed?'ĐÃ HẾT LƯỢT':'CHỜ MC BẮT ĐẦU LƯỢT')+'</strong><small>Chỉ đội đang có lượt mới được chọn ô.</small>';
  if(pictureTimer)clearInterval(pictureTimer);pictureTimeoutRefreshSent=false;if(active)pictureTimer=setInterval(()=>{const left=Math.max(0,Math.ceil((Date.parse(active.startedAt)+active.durationSeconds*1000-Date.now())/1000)),el=$("#picturePlayerClock");if(el)el.textContent=pictureClock(left);if(left===0){document.querySelectorAll(".picture-tile[data-picture-tile],[data-picture-result]").forEach(button=>button.disabled=true);if(!pictureTimeoutRefreshSent){pictureTimeoutRefreshSent=true;load(true).catch(()=>{});}}},250);
 }
+function showPictureQuestion(pending,teamName){
+ const old=document.querySelector(".picture-question-overlay");if(old)old.remove();
+ const overlay=document.createElement("div");overlay.className="picture-question-overlay";
+ overlay.innerHTML='<div class="picture-question-modal"><div class="picture-question-heading">CÂU HỎI · '+pictureEsc(teamName||"ĐỘI ĐANG CHƠI")+' · Ô '+(pending.tileIndex+1)+'</div>'+pictureMedia(pending.question)+'<p class="picture-self-judge-hint">Hãy chọn kết quả trước khi hết thời gian:</p><div class="picture-self-judge"><button class="btn picture-correct-btn" data-picture-result="true">✓ ĐÚNG</button><button class="btn picture-wrong-btn" data-picture-result="false">✕ SAI</button></div><small class="picture-time-warning">Hết giờ sẽ tự động tính là SAI và khóa ô.</small></div>';
+ document.body.appendChild(overlay);
+}
 document.addEventListener("click",async e=>{
- const answer=e.target.closest("[data-picture-result]");if(answer&&!pictureActionBusy){pictureActionBusy=true;document.querySelectorAll("[data-picture-result]").forEach(x=>x.disabled=true);try{await pictureSend("resolve-tile",{correct:answer.dataset.pictureResult==="true"});}catch(err){alert(err.message);}finally{pictureActionBusy=false;}return;}
- const tile=e.target.closest("[data-picture-tile]");if(!tile||tile.disabled||pictureActionBusy)return;pictureActionBusy=true;tile.disabled=true;try{await pictureSend("select-tile",{tileIndex:Number(tile.dataset.pictureTile)});}catch(err){alert(err.message);}finally{pictureActionBusy=false;}
+ const answer=e.target.closest("[data-picture-result]");if(answer&&!pictureActionBusy){pictureActionBusy=true;document.querySelectorAll("[data-picture-result]").forEach(x=>x.disabled=true);try{await pictureSend("resolve-tile",{correct:answer.dataset.pictureResult==="true"});await load(true);}catch(err){alert(err.message);await load(true).catch(()=>{});}finally{pictureActionBusy=false;}return;}
+ const tile=e.target.closest("[data-picture-tile]");if(!tile||tile.disabled||pictureActionBusy)return;pictureActionBusy=true;tile.disabled=true;
+ const tileIndex=Number(tile.dataset.pictureTile),teamName=tile.closest(".picture-team-board")?.querySelector("h3")?.textContent||"ĐỘI ĐANG CHƠI";
+ const loading=document.createElement("div");loading.className="picture-question-overlay";loading.innerHTML='<div class="picture-question-modal"><div class="picture-question-heading">ĐANG MỞ CÂU HỎI...</div><div class="picture-question-text">Vui lòng chờ trong giây lát</div></div>';document.body.appendChild(loading);
+ try{const result=await pictureSend("select-tile",{tileIndex});loading.remove();showPictureQuestion(result.picturePending,{teamName});}
+ catch(err){loading.remove();alert(err.message);await load(true).catch(()=>{});}
+ finally{pictureActionBusy=false;}
 });

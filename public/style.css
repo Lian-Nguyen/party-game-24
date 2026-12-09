@@ -419,3 +419,42 @@
 .picture-save-toast[data-state=success]{background:#123b32;border-color:#2d9b76;color:#baf7dc}
 .picture-save-toast[data-state=error]{background:#481f2a;border-color:#c34b63;color:#ffe0e6}
 .picture-save-toast[data-state=loading]{background:#26344d;border-color:#6d8db9;color:#e0ecff}
+
+
+/* Game 2 player display: fit the active team's complete board into the screen. */
+.picture-play-mode .play-container{width:min(1600px,100% - 32px);max-width:1600px;padding:12px 16px 16px}
+.picture-play-mode .play-title{margin-bottom:10px}
+.picture-play-mode .play-title .eyebrow{margin-bottom:3px;font-size:9px}
+.picture-play-mode .play-title h1{font-size:clamp(20px,2.4vw,30px);margin-bottom:2px}
+.picture-play-mode .play-subtitle{display:none}
+.picture-play-mode .play-scores{gap:8px;margin-bottom:10px}
+.picture-play-mode .play-score{padding:7px 10px;border-radius:10px}
+.picture-play-mode .play-score .team-name{font-size:11px}
+.picture-play-mode .play-score .team-score{font-size:clamp(18px,2.2vw,26px);margin-top:0}
+.picture-play-mode .picture-turn-info{gap:6px;padding:8px 12px;margin:0 0 10px;border-radius:10px}
+.picture-play-mode .picture-turn-info strong{font-size:13px}
+.picture-play-mode .picture-turn-info small{font-size:11px}
+.picture-play-mode .play-board-wrap{padding:10px 12px;border-radius:14px}
+.picture-play-mode .board-heading{margin-bottom:7px}
+.picture-play-mode .board-heading h2{font-size:16px}
+.picture-play-mode .picture-team-board{padding:8px 10px;border-radius:12px}
+.picture-play-mode .picture-board-head{margin-bottom:6px}
+.picture-play-mode .picture-board-head h3{font-size:14px}
+.picture-play-mode .picture-team-clock{min-width:76px;padding:4px 9px;font-size:20px}
+.picture-play-mode .picture-live-badge{padding:4px 8px;font-size:9px}
+.picture-play-mode .picture-grid{height:min(58dvh, calc((100vw - 64px)*.5625));min-height:190px;max-height:620px;aspect-ratio:auto}
+.picture-play-mode .picture-grid-row{flex:1 1 0;min-height:0}
+.picture-play-mode .picture-tile{font-size:clamp(11px,1.5vw,18px)}
+@media(max-width:760px){
+ .picture-play-mode .play-container{width:100%;padding:10px 8px 14px}
+ .picture-play-mode .play-title{margin-bottom:8px}
+ .picture-play-mode .play-scores{gap:5px;margin-bottom:8px}
+ .picture-play-mode .play-score{padding:6px 4px}
+ .picture-play-mode .play-score .team-name{font-size:9px}
+ .picture-play-mode .play-score .team-score{font-size:18px}
+ .picture-play-mode .play-board-wrap{padding:8px}
+ .picture-play-mode .picture-grid{height:min(48dvh, calc((100vw - 24px)*.5625));min-height:150px}
+}
+@media(min-width:1400px) and (min-height:850px){
+ .picture-play-mode .picture-grid{height:min(62dvh, calc((100vw - 64px)*.5625));}
+}
