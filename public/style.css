@@ -272,3 +272,58 @@
 
 .picture-tile{padding:0}
 .picture-tile .picture-tile-image{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;display:block}
+
+
+/* Mystery picture: seamless 5x3 reveal board */
+.picture-grid{
+ display:grid;
+ grid-template-columns:repeat(5,minmax(0,1fr));
+ gap:0!important;
+ padding:0!important;
+ margin:0!important;
+ overflow:hidden;
+ border-radius:0!important;
+ background:#101a2b;
+}
+.picture-tile{
+ display:block;
+ width:100%;
+ min-width:0;
+ aspect-ratio:1/1!important;
+ margin:0!important;
+ padding:0!important;
+ border:0!important;
+ border-radius:0!important;
+ outline:0;
+ box-shadow:none!important;
+ transform:none!important;
+ overflow:hidden;
+ box-sizing:border-box;
+}
+.picture-tile:not(:disabled):hover{transform:none!important;filter:brightness(1.08)}
+.picture-tile.revealed{border:0!important;border-radius:0!important}
+.picture-tile .picture-tile-image{
+ position:absolute;
+ inset:0;
+ display:block;
+ width:100%;
+ height:100%;
+ max-width:none;
+ max-height:none;
+ object-fit:fill;
+ margin:0;
+ padding:0;
+ border:0;
+ border-radius:0;
+}
+.picture-team-board{padding:14px}
+.picture-question-config{margin-top:16px;padding-top:14px;border-top:1px solid var(--line,rgba(255,255,255,.12))}
+.picture-question-config h4{margin:0 0 10px;font-size:14px}
+.picture-question-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-height:480px;overflow:auto;padding-right:4px}
+.picture-question-list label{display:flex;flex-direction:column;gap:6px;margin:0;font-size:12px;font-weight:700}
+.picture-question-list textarea{width:100%;min-height:64px;resize:vertical;padding:9px;border:1px solid var(--line,rgba(255,255,255,.16));border-radius:8px;background:#111b2d;color:var(--text);font:inherit;font-size:13px}
+.picture-current-question{width:min(100%,760px);padding:14px 18px;border:1px solid rgba(255,200,87,.3);border-radius:12px;background:rgba(255,200,87,.08);text-align:left}
+.picture-current-question b{color:var(--gold);font-size:12px;letter-spacing:.08em}
+.picture-current-question p,.picture-mc-question{margin:8px 0;font-size:18px;font-weight:800;line-height:1.45;white-space:pre-wrap}
+.picture-current-question small{color:var(--muted)}
+@media(max-width:600px){.picture-question-list{grid-template-columns:1fr}.picture-current-question p,.picture-mc-question{font-size:16px}}
