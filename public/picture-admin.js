@@ -5,7 +5,7 @@ const post=(url,body={})=>api(url,{method:"POST",body:JSON.stringify(body)});
 function toast(s){$("#status").textContent=s;}
 function fmt(s){return Math.floor(s/60).toString().padStart(2,"0")+":"+(s%60).toString().padStart(2,"0");}
 let lastUpdated=null;
-async function load(){const row=await api("/api/games/"+id+"/admin");game=row.data;lastUpdated=row.updated_at;if(game.gameMode!=="picture")throw Error("Đây không phải trò chơi Đoán hình.");render();}
+async function load(){const row=await api("/api/games/"+id+"/admin");game=row.data;lastUpdated=row.updated_at;if(game.gameMode!=="picture")throw Error("Đây không phải trò chơi Đoán hình.");const count=Number(game.pictureTileCount)||15;game.pictureTeams=Array.from({length:game.teams.length},(_,i)=>{const p=game.pictureTeams?.[i]||{};return {...p,imageTiles:Array.isArray(p.imageTiles)?p.imageTiles:Array(count).fill(null),tiles:Array.from({length:count},(_,n)=>p.tiles?.[n]||({question:{type:"text",text:""},used:false,revealed:false}))};});render();}
 async function fileData(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob);});}
 async function uploadImageTiles(file,teamIndex,count){
  if(file.size>8*1024*1024)throw Error("Ảnh tối đa 8 MB.");
@@ -58,7 +58,7 @@ function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&l
 async function control(action,extra={}){try{await post("/api/games/"+id+"/picture-control",{action,...extra});await load();toast("Đã cập nhật lượt chơi.");}catch(e){toast(e.message);}}
 $("#saveSetup").onclick=async()=>{
  if(savingSetup)return;
- const button=$("#saveSetup");savingSetup=true;button.disabled=true;toast("Đang lưu thiết lập và tải ảnh lên...");
+ const button=$("#saveSetup");savingSetup=true;button.disabled=true;toast("Đang lưu câu hỏi và thiết lập...");
  try{
   for(let i=0;i<game.teams.length;i++){
    game.teams[i].name=$('[data-name="'+i+'"]').value.trim()||("Đội "+(i+1));
@@ -91,13 +91,10 @@ $("#saveSetup").onclick=async()=>{
     toast("Đang xử lý ảnh bí mật cho "+game.teams[i].name+"...");
     const uploadedImage=await uploadImageTiles(file,i,game.pictureTileCount||15);game.pictureTeams[i].imageTiles=uploadedImage.tiles;game.pictureTeams[i].imageAspectRatio=uploadedImage.aspectRatio;
    }
-   if(!Array.isArray(game.pictureTeams[i].imageTiles)||game.pictureTeams[i].imageTiles.length!==(game.pictureTileCount||15)||!game.pictureTeams[i].imageTiles.every(x=>x?.url)){
-    throw Error("Thiếu ảnh bí mật của "+game.teams[i].name+". Vui lòng chọn ảnh cho đội này rồi lưu lại.");
-   }
   }
   toast("Đang lưu dữ liệu lên máy chủ...");
   await api("/api/games/"+id,{method:"PUT",body:JSON.stringify({data:game})});
-  await load();toast("✓ Đã lưu thiết lập, câu hỏi và ảnh bí mật.");
+  await load();toast("✓ Đã lưu thiết lập và câu hỏi. Ảnh bí mật có thể tải riêng trước khi đội bắt đầu lượt.");
  }catch(e){toast("Không lưu được: "+e.message);alert("Không lưu được thiết lập.\n"+e.message);}
  finally{savingSetup=false;button.disabled=false;}
 };
