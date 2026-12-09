@@ -56,11 +56,12 @@ async function getGame(id) {
   if (error) throw error;
   return data;
 }
-function defaultGame(name) {
+function defaultGame(name, mode = "classic") {
+  const teams = mode === "picture" ? Array.from({ length: 3 }, (_, i) => ({ name: `Đội ${i + 1}`, score: 0 })) : [{ name: "Đội 1", score: 0 }, { name: "Đội 2", score: 0 }];
   return {
-    version: 2, name, teams: [
-      { name: "Đội 1", score: 0 }, { name: "Đội 2", score: 0 }
-    ],
+    version: 2, name, gameMode: mode === "picture" ? "picture" : "classic", teams,
+    pictureTeams: mode === "picture" ? teams.map(() => ({ imageTiles: Array(15).fill(null), durationSeconds: 60, tiles: Array.from({ length: 15 }, () => ({ used: false, revealed: false })) })) : undefined,
+    pictureTurn: mode === "picture" ? { nextTeamIndex: 0, activeTurn: null, pendingTile: null, completed: false } : undefined,
     questions: Array.from({ length: 24 }, (_, i) => ({
       number: i + 1, playMode: "score", question: { type: "text", text: "" }, answer: { type: "text", text: "" },
       used: false, questionVisible: false, answerVisible: false, scoreAwarded: false,
@@ -85,6 +86,15 @@ function publicGame(game) {
     scoreRule: q.scoreRule || { mode: "add", target: "selected", points: 20 }
     };
   });
+  if (d.gameMode === "picture") {
+    d.pictureTeams = (d.pictureTeams || []).map(team => ({
+      durationSeconds: team.durationSeconds,
+      tiles: team.tiles.map((tile, index) => ({
+        used: !!tile.used, revealed: !!tile.revealed,
+        image: tile.revealed ? (team.imageTiles?.[index] || null) : null
+      }))
+    }));
+  }
   return { id: game.id, updated_at: game.updated_at, ...d };
 }
 async function updateGame(id, data) {
@@ -96,7 +106,22 @@ async function updateGame(id, data) {
 function validateGameData(d) {
   if (!d || typeof d !== "object" || !Array.isArray(d.questions) || d.questions.length !== 24)
     throw new Error("Dữ liệu trò chơi phải có đúng 24 ô.");
-  if (!Array.isArray(d.teams) || d.teams.length < 2 || d.teams.length > 8) throw new Error("Trò chơi phải có từ 2 đến 8 đội.");
+  const pictureMode = d.gameMode === "picture";
+  if (!Array.isArray(d.teams) || d.teams.length < (pictureMode ? 3 : 2) || d.teams.length > 8) throw new Error(pictureMode ? "Chế độ đoán hình cần từ 3 đến 8 đội." : "Trò chơi phải có từ 2 đến 8 đội.");
+  if (pictureMode) {
+    const existing = Array.isArray(d.pictureTeams) ? d.pictureTeams : [];
+    d.pictureTeams = d.teams.map((team, i) => {
+      const old = existing[i] || {}, tiles = Array.isArray(old.tiles) ? old.tiles : [];
+      const imageTiles = Array.isArray(old.imageTiles) ? old.imageTiles : [];
+      return { imageTiles: Array.from({ length: 15 }, (_, n) => imageTiles[n] && typeof imageTiles[n].url === "string" ? imageTiles[n] : null),
+        durationSeconds: Math.max(15, Math.min(3600, Number(old.durationSeconds) || 60)),
+        tiles: Array.from({ length: 15 }, (_, n) => ({ used: !!tiles[n]?.used, revealed: !!tiles[n]?.revealed })) };
+    });
+    const turn = d.pictureTurn || {};
+    d.pictureTurn = { nextTeamIndex: Math.max(0, Math.min(d.teams.length, Number(turn.nextTeamIndex) || 0)),
+      activeTurn: turn.activeTurn && Number.isInteger(Number(turn.activeTurn.teamIndex)) ? turn.activeTurn : null,
+      pendingTile: turn.pendingTile !== null && turn.pendingTile !== undefined && Number.isInteger(Number(turn.pendingTile)) ? Number(turn.pendingTile) : null, completed: !!turn.completed };
+  }
   d.teams.forEach(t => {
     if (!t || !clean(t.name, 40) || !Number.isFinite(Number(t.score))) throw new Error("Tên đội hoặc điểm không hợp lệ.");
     t.name = clean(t.name, 40); t.score = Number(t.score);
@@ -171,7 +196,7 @@ app.get("/api/games", adminOnly, async (_req, res) => {
 });
 app.post("/api/games", adminOnly, async (req, res) => {
   try {
-    const data = defaultGame(clean(req.body?.name, 100) || "Trò chơi mới");
+    const data = defaultGame(clean(req.body?.name, 100) || "Trò chơi mới", req.body?.mode === "picture" ? "picture" : "classic");
     const { data: row, error } = await supabase.from("games").insert({ name: data.name, data }).select("*").single();
     if (error) throw error; res.status(201).json(row);
   } catch (e) { fail(res, 400, e.message); }
@@ -197,6 +222,10 @@ app.post("/api/games/:id/duplicate", adminOnly, async (req, res) => {
     const source = await getGame(req.params.id); if (!source) return fail(res, 404, "Không tìm thấy trò chơi.");
     const copy = structuredClone(source.data);
     copy.name = clean(req.body?.name, 100) || `${copy.name} - Bản sao`;
+    if (copy.gameMode === "picture") {
+      copy.pictureTeams.forEach(team => team.tiles.forEach(tile => { tile.used = false; tile.revealed = false; }));
+      copy.pictureTurn = { nextTeamIndex: 0, activeTurn: null, pendingTile: null, completed: false };
+    }
     copy.teams.forEach((t, i) => { t.score = 0; });
     copy.questions.forEach(q => { q.used = false; q.questionVisible = false; q.answerVisible = false; q.scoreAwarded = false; });
     copy.activeQuestion = null; copy.scoreHistory = []; copy.rounds = [];
@@ -218,6 +247,47 @@ app.post("/api/games/:id/image", adminOnly, async (req, res) => {
     const g = await getGame(req.params.id); if (!g) return fail(res, 404, "Không tìm thấy trò chơi.");
     const image = await uploadImage(g.id, req.body?.dataUrl, clean(req.body?.label, 30) || "image");
     res.status(201).json(image);
+  } catch (e) { fail(res, 400, e.message); }
+});
+app.post("/api/games/:id/picture-action", rateLimit({ windowMs: 10000, limit: 30 }), async (req, res) => {
+  try {
+    const g = await getGame(req.params.id); if (!g) return fail(res, 404, "Không tìm thấy trò chơi.");
+    const d = g.data, turn = d.pictureTurn, tileIndex = Number(req.body?.tileIndex);
+    if (d.finishedAt) return fail(res, 409, "Trò chơi đã kết thúc.");
+    if (d.gameMode !== "picture" || !turn?.activeTurn) return fail(res, 409, "Chưa có đội bắt đầu lượt.");
+    if (Date.now() >= new Date(turn.activeTurn.startedAt).getTime() + turn.activeTurn.durationSeconds * 1000) return fail(res, 409, "Thời gian của đội đã hết.");
+    if (req.body?.action !== "select-tile" || !Number.isInteger(tileIndex) || tileIndex < 0 || tileIndex >= 15) return fail(res, 400, "Ô ảnh không hợp lệ.");
+    const team = d.pictureTeams[turn.activeTurn.teamIndex];
+    if (!team || team.tiles[tileIndex].used) return fail(res, 409, "Ô này đã được sử dụng.");
+    if (turn.pendingTile !== null) return fail(res, 409, "Đang chờ MC xác nhận ô hiện tại.");
+    turn.pendingTile = tileIndex;
+    await updateGame(g.id, d); res.json({ ok: true });
+  } catch (e) { fail(res, 400, e.message); }
+});
+app.post("/api/games/:id/picture-control", adminOnly, async (req, res) => {
+  try {
+    const g = await getGame(req.params.id); if (!g) return fail(res, 404, "Không tìm thấy trò chơi.");
+    const d = g.data, turn = d.pictureTurn, action = clean(req.body?.action, 30);
+    if (d.gameMode !== "picture" || d.finishedAt) return fail(res, 409, "Chế độ đoán hình không khả dụng.");
+    if (action === "start") {
+      if (turn.activeTurn) return fail(res, 409, "Hãy kết thúc lượt hiện tại trước.");
+      const teamIndex = turn.nextTeamIndex, setup = d.pictureTeams[teamIndex];
+      if (teamIndex >= d.teams.length) return fail(res, 409, "Tất cả đội đã hoàn thành lượt.");
+      if (!Array.isArray(setup?.imageTiles) || setup.imageTiles.some(tile => !tile?.url)) return fail(res, 400, `Vui lòng tải đủ 15 mảnh ảnh bí mật cho ${d.teams[teamIndex].name}.`);
+      if (setup.tiles.every(t => t.used)) return fail(res, 409, "Đội này đã dùng hết 15 ô.");
+      turn.activeTurn = { teamIndex, startedAt: new Date().toISOString(), durationSeconds: setup.durationSeconds };
+      turn.pendingTile = null;
+    } else if (action === "resolve") {
+      if (!turn.activeTurn || turn.pendingTile === null) return fail(res, 409, "Chưa có ô nào chờ xác nhận.");
+      const tile = d.pictureTeams[turn.activeTurn.teamIndex].tiles[turn.pendingTile];
+      tile.used = true; tile.revealed = req.body?.correct === true; turn.pendingTile = null;
+    } else if (action === "end") {
+      if (!turn.activeTurn) return fail(res, 409, "Không có lượt đang chạy.");
+      if (turn.pendingTile !== null) return fail(res, 409, "Hãy xác nhận đúng/sai ô đang chờ.");
+      turn.nextTeamIndex = turn.activeTurn.teamIndex + 1; turn.activeTurn = null;
+      if (turn.nextTeamIndex >= d.teams.length) turn.completed = true;
+    } else return fail(res, 400, "Thao tác không hợp lệ.");
+    await updateGame(g.id, d); res.json({ ok: true });
   } catch (e) { fail(res, 400, e.message); }
 });
 app.post("/api/games/:id/control", adminOnly, async (req, res) => {
@@ -336,6 +406,9 @@ app.post("/api/games/:id/finish", adminOnly, async (req, res) => {
     d.rounds = [...(d.rounds || []), { endedAt, scores: d.teams.map(t => ({ name: t.name, score: t.score })), ranking, finished: true }].slice(-100);
     d.activeQuestion = null;
     d.questions.forEach(q => { q.questionVisible = false; q.answerVisible = false; });
+    if (d.gameMode === "picture" && d.pictureTurn) {
+      d.pictureTurn.activeTurn = null; d.pictureTurn.pendingTile = null; d.pictureTurn.completed = true;
+    }
     await updateGame(g.id, d); res.json({ ok: true, ranking, finishedAt: endedAt });
   } catch (e) { fail(res, 400, e.message); }
 });
@@ -346,6 +419,10 @@ app.post("/api/games/:id/new-round", adminOnly, async (req, res) => {
     if (!d.finishedAt) d.rounds = [...(d.rounds || []), { endedAt: new Date().toISOString(), scores: d.teams.map(t => ({ name: t.name, score: t.score })) }].slice(-100);
     d.teams.forEach(t => t.score = 0);
     d.questions.forEach(q => { q.used = false; q.questionVisible = false; q.answerVisible = false; q.scoreAwarded = false; });
+    if (d.gameMode === "picture") {
+      d.pictureTeams.forEach(team => team.tiles.forEach(tile => { tile.used = false; tile.revealed = false; }));
+      d.pictureTurn = { nextTeamIndex: 0, activeTurn: null, pendingTile: null, completed: false };
+    }
     d.activeQuestion = null; d.scoreHistory = []; d.finishedAt = null; d.finalRanking = null;
     await updateGame(g.id, d); res.json({ ok: true });
   } catch (e) { fail(res, 400, e.message); }
@@ -384,6 +461,7 @@ app.get("/api/games/:id/export", adminOnly, async (req, res) => {
   } catch (e) { fail(res, 500, e.message); }
 });
 
+app.get("/picture-admin/:id", (_req, res) => res.sendFile(path.join(__dirname, "public", "picture-admin.html")));
 app.get("/admin", (_req, res) => res.sendFile(path.join(__dirname, "public", "admin.html")));
 app.get("/play/:id", (_req, res) => res.sendFile(path.join(__dirname, "public", "play.html")));
 app.get("*", (_req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));

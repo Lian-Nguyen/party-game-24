@@ -35,6 +35,7 @@ function scoringControls(d,active){
  return `<div class="score-actions-readonly"><span class="score-result-summary">ĐỘI ĐƯỢC MC CHỌN SẼ ĐƯỢC CỘNG ${points} ĐIỂM</span><p>MC/Admin sẽ chọn đội và xác nhận điểm trên màn hình quản trị</p></div>`;
 }
 function render(d){
+ if(d.gameMode==="picture"){renderPictureGame(d);return;}
  currentData=d;$("#playName").textContent=d.name;
  $("#playScores").innerHTML=d.teams.map(t=>`<div class="play-score"><div class="team-name">${esc(t.name)}</div><div class="team-score">${t.score}</div></div>`).join("");
  const active=d.activeQuestion?d.questions.find(x=>x.number===d.activeQuestion):null;

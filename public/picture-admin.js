@@ -1,0 +1,58 @@
+const $=s=>document.querySelector(s),id=location.pathname.split("/").pop();
+let game=null,polling=false,timer=null;
+async function api(url,options={}){const r=await fetch(url,{credentials:"same-origin",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Có lỗi xảy ra.");return d;}
+const post=(url,body={})=>api(url,{method:"POST",body:JSON.stringify(body)});
+function toast(s){$("#status").textContent=s;}
+function fmt(s){return Math.floor(s/60).toString().padStart(2,"0")+":"+(s%60).toString().padStart(2,"0");}
+let lastUpdated=null;
+async function load(){const row=await api("/api/games/"+id+"/admin");game=row.data;lastUpdated=row.updated_at;if(game.gameMode!=="picture")throw Error("Đây không phải trò chơi Đoán hình.");render();}
+async function fileData(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob);});}
+async function uploadImageTiles(file,teamIndex){
+ if(file.size>8*1024*1024)throw Error("Ảnh tối đa 8 MB.");
+ const bitmap=await createImageBitmap(file),ratio=5/3;
+ let sx=0,sy=0,sw=bitmap.width,sh=bitmap.height;
+ if(sw/sh>ratio){sw=Math.floor(sh*ratio);sx=Math.floor((bitmap.width-sw)/2);}else{sh=Math.floor(sw/ratio);sy=Math.floor((bitmap.height-sh)/2);}
+ const tw=Math.floor(sw/5),th=Math.floor(sh/3),tiles=[];
+ for(let row=0;row<3;row++)for(let col=0;col<5;col++){
+  const canvas=document.createElement("canvas");canvas.width=tw;canvas.height=th;
+  canvas.getContext("2d").drawImage(bitmap,sx+col*tw,sy+row*th,tw,th,0,0,tw,th);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.9));
+  if(!blob)throw Error("Không thể xử lý ảnh.");
+  const uploaded=await post("/api/games/"+id+"/image",{dataUrl:await fileData(blob),label:"mystery-team-"+(teamIndex+1)+"-tile-"+(row*5+col+1)});
+  tiles.push(uploaded);
+ }
+ bitmap.close();return tiles;
+}
+function render(){
+ $("#gameName").textContent=game.name;
+ $("#teamSetup").innerHTML=game.teams.map((t,i)=>{const p=game.pictureTeams[i]||{};return '<article class="picture-team-config"><div class="picture-team-head"><h3>ĐỘI '+(i+1)+'</h3><span class="muted tiny">15 ô ảnh</span></div><label>Tên đội<input data-name="'+i+'" value="'+esc(t.name)+'" maxlength="40"></label><label>Thời gian (giây)<input data-duration="'+i+'" type="number" min="15" max="3600" value="'+(p.durationSeconds||60)+'"></label><label>Ảnh bí mật<input data-image="'+i+'" type="file" accept="image/png,image/jpeg,image/webp"></label>'+(p.imageTiles?.some(x=>x?.url)?'<div class="picture-admin-mosaic">'+p.imageTiles.map(x=>x?.url?'<img src="'+esc(x.url)+'" alt="Mảnh ảnh">':'<span></span>').join("")+'</div>':'<p class="muted tiny">Chưa tải ảnh.</p>')+'</article>';}).join("");
+ $("#addTeam").disabled=game.teams.length>=8;
+ const turn=game.pictureTurn||{nextTeamIndex:0,activeTurn:null,pendingTile:null,completed:false},active=turn.activeTurn,team=active?game.teams[active.teamIndex]:null;
+ $("#turnTitle").textContent=active?"ĐANG CHƠI · "+team.name:turn.completed?"TẤT CẢ ĐỘI ĐÃ HOÀN THÀNH":"CHỜ LƯỢT · "+(game.teams[turn.nextTeamIndex]?.name||"Đã hết đội");
+ if(active){const left=Math.max(0,Math.ceil((Date.parse(active.startedAt)+active.durationSeconds*1000-Date.now())/1000));$("#turnDescription").innerHTML='Đồng hồ còn <strong id="countdown">'+fmt(left)+'</strong> · '+left+" giây";}else $("#turnDescription").textContent="Thời gian chỉ chạy khi MC bắt đầu lượt của đội.";
+ $("#turnActions").innerHTML=active?'<button id="endTurn" class="btn danger">Kết thúc lượt</button>':(!turn.completed?'<button id="startTurn" class="btn primary">▶ Bắt đầu lượt tiếp theo</button>':'<span class="muted tiny">Đã xong các lượt</span>');
+ $("#pendingControl").innerHTML=turn.pendingTile!==null&&turn.pendingTile!==undefined?'<div class="picture-pending"><h3>'+esc(team.name)+' đang chọn ô số '+(turn.pendingTile+1)+'</h3><p>MC xác nhận câu trả lời của đội:</p><div class="actions"><button id="correct" class="btn primary">✓ ĐÚNG · MỞ MẢNH ẢNH</button><button id="wrong" class="btn danger">✕ SAI · KHÓA Ô</button></div></div>':'<p class="muted tiny">Chưa có ô nào chờ MC xác nhận.</p>';
+ $("#scores").innerHTML=game.teams.map((t,i)=>'<div class="picture-score-row"><strong>'+esc(t.name)+'</strong><b>'+t.score+' điểm</b><div><input data-score="'+i+'" type="number" value="20" min="-1000" max="1000"><button class="btn ghost" data-award="'+i+'">Xác nhận điểm</button></div></div>').join("");
+ const rank=game.teams.slice().sort((a,b)=>b.score-a.score);$("#ranking").innerHTML=rank.map((t,i)=>'<div class="ranking-row"><span>#'+(i+1)+' · '+esc(t.name)+'</span><b>'+t.score+' điểm</b></div>').join("");
+ $("#startTurn")?.addEventListener("click",()=>control("start"));
+ $("#endTurn")?.addEventListener("click",()=>{if(confirm("Kết thúc lượt đội này?"))control("end");});
+ $("#correct")?.addEventListener("click",()=>control("resolve",{correct:true}));
+ $("#wrong")?.addEventListener("click",()=>control("resolve",{correct:false}));
+ document.querySelectorAll("[data-award]").forEach(b=>b.onclick=async()=>{const i=Number(b.dataset.award),delta=Number($('[data-score="'+i+'"]').value);if(!Number.isInteger(delta)||delta===0)return toast("Nhập điểm khác 0.");if(!confirm((delta>0?"Cộng ":"Trừ ")+Math.abs(delta)+" điểm cho "+game.teams[i].name+"?"))return;try{await post("/api/games/"+id+"/score",{team:i,delta,reason:"MC chấm điểm Đoán hình"});await load();toast("Đã cập nhật điểm.");}catch(e){toast(e.message);}});
+ if(timer)clearInterval(timer);if(active)timer=setInterval(()=>{const left=Math.max(0,Math.ceil((Date.parse(active.startedAt)+active.durationSeconds*1000-Date.now())/1000));const el=$("#countdown");if(el)el.textContent=fmt(left);},250);
+}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function control(action,extra={}){try{await post("/api/games/"+id+"/picture-control",{action,...extra});await load();toast("Đã cập nhật lượt chơi.");}catch(e){toast(e.message);}}
+$("#saveSetup").onclick=async()=>{try{
+ for(let i=0;i<game.teams.length;i++){game.teams[i].name=$('[data-name="'+i+'"]').value.trim()||("Đội "+(i+1));game.pictureTeams[i].durationSeconds=Math.max(15,Math.min(3600,Number($('[data-duration="'+i+'"]').value)||60));}
+ await api("/api/games/"+id,{method:"PUT",body:JSON.stringify({data:game})});
+ for(let i=0;i<game.teams.length;i++){const file=$('[data-image="'+i+'"]').files[0];if(file)game.pictureTeams[i].imageTiles=await uploadImageTiles(file,i);}
+ await api("/api/games/"+id,{method:"PUT",body:JSON.stringify({data:game})});await load();toast("Đã lưu thiết lập và ảnh.");}catch(e){toast(e.message);}};
+$("#addTeam").onclick=()=>{if(game.teams.length>=8)return;game.teams.push({name:"Đội "+(game.teams.length+1),score:0});game.pictureTeams.push({imageTiles:Array(15).fill(null),durationSeconds:60,tiles:Array.from({length:15},()=>({used:false,revealed:false}))});render();};
+$("#copyLink").onclick=async()=>{const url=location.origin+"/play/"+id;try{await navigator.clipboard.writeText(url);toast("Đã copy link người chơi.");}catch{prompt("Copy link:",url);}};
+$("#finishGame").onclick=async()=>{if(!confirm("Kết thúc trò chơi và chốt bảng điểm?"))return;try{await post("/api/games/"+id+"/finish");await load();toast("Đã kết thúc trò chơi.");}catch(e){toast(e.message);}};
+$("#undo").onclick=async()=>{if(!confirm("Hoàn tác thao tác tính điểm gần nhất?"))return;try{await post("/api/games/"+id+"/undo-score");await load();}catch(e){toast(e.message);}};
+$("#newRound").onclick=async()=>{if(!confirm("Bắt đầu ván mới? Giữ nguyên ảnh và thời lượng, mở lại 15 ô cho mỗi đội."))return;try{await post("/api/games/"+id+"/new-round");await load();toast("Đã bắt đầu ván mới.");}catch(e){toast(e.message);}};
+$("#logout").onclick=async()=>{await post("/api/auth/logout");location.href="/admin";};
+async function boot(){try{await api("/api/auth/me");await load();setInterval(async()=>{if(polling)return;polling=true;try{const latest=await api("/api/games/"+id+"/admin");if(latest.updated_at!==lastUpdated){game=latest.data;lastUpdated=latest.updated_at;const editing=document.activeElement?.closest("#teamSetup");const hasChosenFile=[...document.querySelectorAll("[data-image]")].some(input=>input.files?.length);if(!editing&&!hasChosenFile)render();}}catch{}finally{polling=false;}},1500);}catch(e){location.href="/admin";}}
+boot();
