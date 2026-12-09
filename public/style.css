@@ -347,3 +347,12 @@
 .picture-reveal-answer{justify-self:center;min-width:min(280px,100%)}
 .picture-pending h4{margin:18px 0 8px;color:var(--cyan);font-size:11px;letter-spacing:1.5px}
 @media(max-width:600px){.picture-question-list{grid-template-columns:1fr}.picture-question-image{max-height:32vh}}
+
+/* Configurable mystery-picture tile count */
+.picture-tile-count-control{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:800;color:var(--text)}
+.picture-tile-count-control select{min-height:40px;padding:8px 12px;border:1px solid var(--line,rgba(255,255,255,.15));border-radius:9px;background:#111b2d;color:var(--text);font:inherit}
+@media(max-width:600px){.picture-tile-count-control{width:100%;justify-content:space-between}}
+
+/* Dynamic row count while keeping the hidden picture's full 16:9 frame */
+.picture-grid{aspect-ratio:16/9;grid-template-rows:repeat(3,minmax(0,1fr))}
+.picture-tile{aspect-ratio:auto!important}
