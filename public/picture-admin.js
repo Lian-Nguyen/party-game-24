@@ -23,6 +23,8 @@ async function uploadImageTiles(file,teamIndex){
  }
  bitmap.close();return tiles;
 }
+document.addEventListener("change",e=>{const select=e.target.closest("[data-media-type]");if(!select)return;const {team,tile}=select.dataset,kind=select.dataset.mediaType,image=select.value==="image";const text=$('[data-media-text="'+kind+'"][data-team="'+team+'"][data-tile="'+tile+'"]');const file=$('[data-media-file="'+kind+'"][data-team="'+team+'"][data-tile="'+tile+'"]');if(text)text.hidden=image;if(file)file.hidden=!image;});
+document.addEventListener("change",e=>{const input=e.target.closest("[data-media-file]");if(!input||!input.files[0])return;if(input.files[0].size>8*1024*1024){input.value="";toast("Ảnh tối đa 8 MB.");}});
 function mediaField(i,n,kind,item){
  const image=item?.type==="image",value=image?(item.url||""):(item?.text||"");
  return '<div class="picture-media-field"><label>'+ (kind==="question"?"Câu hỏi":"Đáp án")+
@@ -44,7 +46,8 @@ function render(){
  $("#turnTitle").textContent=active?"ĐANG CHƠI · "+team.name:turn.completed?"TẤT CẢ ĐỘI ĐÃ HOÀN THÀNH":"CHỜ LƯỢT · "+(game.teams[turn.nextTeamIndex]?.name||"Đã hết đội");
  if(active){const left=Math.max(0,Math.ceil((Date.parse(active.startedAt)+active.durationSeconds*1000-Date.now())/1000));$("#turnDescription").innerHTML='Đồng hồ còn <strong id="countdown">'+fmt(left)+'</strong> · '+left+" giây";}else $("#turnDescription").textContent="Thời gian chỉ chạy khi MC bắt đầu lượt của đội.";
  $("#turnActions").innerHTML=active?'<button id="endTurn" class="btn danger">Kết thúc lượt</button>':(!turn.completed?'<button id="startTurn" class="btn primary">▶ Bắt đầu lượt tiếp theo</button>':'<span class="muted tiny">Đã xong các lượt</span>');
- $("#pendingControl").innerHTML=turn.pendingTile!==null&&turn.pendingTile!==undefined?'<div class="picture-pending"><h3>'+esc(team.name)+' đang chọn ô số '+(turn.pendingTile+1)+'</h3><p class="picture-mc-question">'+esc(game.pictureTeams?.[active.teamIndex]?.tiles?.[turn.pendingTile]?.question||"Chưa thiết lập câu hỏi cho ô này.")+'</p><p>MC xác nhận câu trả lời của đội:</p><div class="actions"><button id="correct" class="btn primary">✓ ĐÚNG · MỞ MẢNH ẢNH</button><button id="wrong" class="btn danger">✕ SAI · KHÓA Ô</button></div></div>':'<p class="muted tiny">Chưa có ô nào chờ MC xác nhận.</p>';
+ const pendingSetup=active&&turn.pendingTile!==null&&turn.pendingTile!==undefined?game.pictureTeams?.[active.teamIndex]?.tiles?.[turn.pendingTile]:null;
+ $("#pendingControl").innerHTML=pendingSetup?'<div class="picture-pending"><h3>'+esc(team.name)+' đang chọn ô số '+(turn.pendingTile+1)+'</h3><h4>CÂU HỎI</h4>'+mediaDisplay(pendingSetup.question)+'<h4>ĐÁP ÁN</h4>'+mediaDisplay(pendingSetup.answerVisible?pendingSetup.answer:null)+'<p>Người chơi hiển thị đáp án trên màn hình; MC xác nhận đúng/sai.</p><div class="actions"><button id="correct" class="btn primary">✓ ĐÚNG · MỞ MẢNH ẢNH</button><button id="wrong" class="btn danger">✕ SAI · KHÓA Ô</button></div></div>':'<p class="muted tiny">Chưa có ô nào chờ MC xác nhận.</p>';
  $("#scores").innerHTML=game.teams.map((t,i)=>'<div class="picture-score-row"><strong>'+esc(t.name)+'</strong><b>'+t.score+' điểm</b><div><input data-score="'+i+'" type="number" value="20" min="-1000" max="1000"><button class="btn ghost" data-award="'+i+'">Xác nhận điểm</button></div></div>').join("");
  const rank=game.teams.slice().sort((a,b)=>b.score-a.score);$("#ranking").innerHTML=rank.map((t,i)=>'<div class="ranking-row"><span>#'+(i+1)+' · '+esc(t.name)+'</span><b>'+t.score+' điểm</b></div>').join("");
  $("#startTurn")?.addEventListener("click",()=>control("start"));
