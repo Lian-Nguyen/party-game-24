@@ -471,3 +471,24 @@
 .picture-play-mode .picture-time-warning{display:none!important}
 .picture-play-mode .picture-question-modal .picture-question-heading{margin-bottom:12px}
 .picture-play-mode .picture-question-modal .picture-self-judge{margin-top:12px}
+
+
+/* Game 2 player board: center the mystery image and use the available screen width. */
+.picture-play-mode .play-board-wrap{width:100%;max-width:1600px;margin-inline:auto}
+.picture-play-mode .play-tiles{width:100%;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center}
+.picture-play-mode .picture-team-board{width:100%;max-width:100%;margin-inline:auto}
+.picture-play-mode .picture-grid{
+ width:min(100%,calc((100dvh - 170px)*var(--picture-ratio,1.7778)));
+ max-width:100%;
+ height:auto!important;
+ min-height:0!important;
+ max-height:none!important;
+ aspect-ratio:var(--picture-ratio,16/9)!important;
+ margin:0 auto!important;
+}
+.picture-play-mode .picture-grid-row{width:100%;flex:1 1 0;min-height:0}
+.picture-play-mode .picture-grid-row .picture-tile{flex:1 1 0;min-width:0;min-height:0}
+.picture-play-mode .picture-tile .picture-tile-image{width:100%;height:100%;object-fit:fill;display:block}
+@media(max-width:760px){
+ .picture-play-mode .picture-grid{width:min(100%,calc((100dvh - 155px)*var(--picture-ratio,1.7778)))}
+}
