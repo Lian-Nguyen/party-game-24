@@ -1,6 +1,7 @@
 const pictureEsc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let pictureTimer=null,pictureActionBusy=false;
 function pictureClock(n){return Math.floor(n/60).toString().padStart(2,"0")+":"+String(n%60).padStart(2,"0");}
+function pictureMedia(item){if(!item)return "";if(item.type==="image"&&item.url)return '<img class="picture-question-image" src="'+pictureEsc(item.url)+'" alt="Nội dung câu hỏi">';return '<div class="picture-question-text">'+pictureEsc(item.text||"").replace(/\\n/g,"<br>")+'</div>';}
 function renderPictureGame(d){
  const teams=d.teams||[],turn=d.pictureTurn||{},active=turn.activeTurn,activeIndex=active?active.teamIndex:-1;
  const remaining=active?Math.max(0,Math.ceil((Date.parse(active.startedAt)+active.durationSeconds*1000-Date.now())/1000)):0;
