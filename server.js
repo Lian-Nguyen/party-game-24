@@ -301,14 +301,15 @@ app.post("/api/games/:id/picture-action", rateLimit({ windowMs: 10000, limit: 30
         return fail(res, 409, "Đã hết thời gian. Ô này tự động tính là SAI và đã bị khóa.");
       }
       if (typeof req.body?.correct !== "boolean") return fail(res, 400, "Vui lòng chọn Đúng hoặc Sai.");
-      const tile = team?.tiles?.[turn.pendingTile];
+      const resolvedTileIndex = turn.pendingTile;
+      const tile = team?.tiles?.[resolvedTileIndex];
       if (!tile || tile.used) return fail(res, 409, "Ô này đã được xử lý.");
       tile.used = true; tile.revealed = req.body.correct; tile.answerVisible = false; turn.pendingTile = null;
       let awarded = 0;
       if (req.body.correct) {
         awarded = Math.max(1, Math.min(1000, Number.isInteger(Number(tile.points)) ? Number(tile.points) : 10));
         d.teams[turn.activeTurn.teamIndex].score += awarded;
-        d.scoreHistory = [...(d.scoreHistory || []), { id: crypto.randomUUID(), team: turn.activeTurn.teamIndex, teamName: d.teams[turn.activeTurn.teamIndex].name, delta: awarded, pictureTile: true, tileIndex: turn.pendingTile, reason: `Tự động cộng ${awarded} điểm · ô ${turn.pendingTile + 1}`, actor: "Tự động", at: new Date().toISOString() }].slice(-500);
+        d.scoreHistory = [...(d.scoreHistory || []), { id: crypto.randomUUID(), team: turn.activeTurn.teamIndex, teamName: d.teams[turn.activeTurn.teamIndex].name, delta: awarded, pictureTile: true, tileIndex: resolvedTileIndex, reason: `Tự động cộng ${awarded} điểm · ô ${resolvedTileIndex + 1}`, actor: "Tự động", at: new Date().toISOString() }].slice(-500);
       }
       await updateGame(g.id, d); return res.json({ ok: true, correct: req.body.correct, awarded, score: d.teams[turn.activeTurn.teamIndex].score });
     }
@@ -434,6 +435,15 @@ app.post("/api/games/:id/undo-score", adminOnly, async (req, res) => {
     if (!last) return fail(res, 400, "Chưa có thao tác điểm để hoàn tác.");
     if (!d.teams[last.team]) return fail(res, 409, "Không thể hoàn tác vì đội trong lịch sử không còn tồn tại.");
     d.teams[last.team].score -= last.delta;
+    if (last.pictureTile === true && Number.isInteger(last.tileIndex) && d.pictureTeams?.[last.team]?.tiles?.[last.tileIndex]) {
+      const tile = d.pictureTeams[last.team].tiles[last.tileIndex];
+      tile.used = false; tile.revealed = false; tile.answerVisible = false;
+      if (d.pictureTurn) {
+        d.pictureTurn.activeTurn = null; d.pictureTurn.pendingTile = null;
+        d.pictureTurn.nextTeamIndex = Math.min(d.pictureTurn.nextTeamIndex, last.team);
+        d.pictureTurn.completed = false;
+      }
+    }
     if (Number.isInteger(last.questionNumber) && last.questionNumber >= 1 && last.questionNumber <= 24) {
       const q = d.questions[last.questionNumber - 1];
       q.scoreAwarded = false; q.used = false;
