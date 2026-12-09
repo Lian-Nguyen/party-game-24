@@ -372,7 +372,6 @@ app.post("/api/games/:id/picture-control", adminOnly, async (req, res) => {
       if (!turn.activeTurn) return fail(res, 409, "Không có lượt đang chạy.");
       if (turn.pendingTile !== null) return fail(res, 409, "Đội chơi cần tự chọn ĐÚNG hoặc SAI trên màn hình người chơi trước khi kết thúc lượt.");
       turn.activeTurn = null;
-      turn.nextTeamIndex = turn.activeTurn?.teamIndex ?? turn.nextTeamIndex;
       turn.teamFinished = true;
     } else return fail(res, 400, "Thao tác không hợp lệ.");
     await updateGame(g.id, d); res.json({ ok: true });
