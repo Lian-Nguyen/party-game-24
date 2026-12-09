@@ -459,3 +459,14 @@
  .picture-play-mode .play-board-wrap{padding:7px}
  .picture-play-mode .picture-grid{width:min(100%,calc((100dvh - 190px)*var(--picture-ratio,1.7778)))}
 }
+
+
+/* Game 2: MC-led presentation — remove duplicate player instructions and status copy. */
+.picture-play-mode .play-title .eyebrow,
+.picture-play-mode .play-subtitle,
+.picture-play-mode #boardStatus,
+.picture-play-mode #pictureTurnInfo,
+.picture-play-mode .picture-self-judge-hint,
+.picture-play-mode .picture-time-warning{display:none!important}
+.picture-play-mode .picture-question-modal .picture-question-heading{margin-bottom:12px}
+.picture-play-mode .picture-question-modal .picture-self-judge{margin-top:12px}
