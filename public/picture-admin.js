@@ -12,8 +12,8 @@ async function uploadImageTiles(file,teamIndex,count){
  const columns=Math.min(5,count),rows=Math.ceil(count/columns),bitmap=await createImageBitmap(file),ratio=16/9;
  let sx=0,sy=0,sw=bitmap.width,sh=bitmap.height;
  if(sw/sh>ratio){sw=Math.floor(sh*ratio);sx=Math.floor((bitmap.width-sw)/2);}else{sh=Math.floor(sw/ratio);sy=Math.floor((bitmap.height-sh)/2);}
- const tw=Math.floor(sw/columns),th=Math.floor(sh/rows),tiles=[];
- for(let n=0;n<count;n++){const row=Math.floor(n/columns),col=n%columns,canvas=document.createElement("canvas");canvas.width=tw;canvas.height=th;canvas.getContext("2d").drawImage(bitmap,sx+col*tw,sy+row*th,tw,th,0,0,tw,th);const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.9));if(!blob)throw Error("Không thể xử lý ảnh.");const uploaded=await post("/api/games/"+id+"/image",{dataUrl:await fileData(blob),label:"mystery-team-"+(teamIndex+1)+"-tile-"+(n+1)});tiles.push(uploaded);}
+ const th=Math.floor(sh/rows),tiles=[];
+ for(let n=0;n<count;n++){const row=Math.floor(n/columns),col=n%columns,rowCount=Math.min(columns,count-row*columns),tw=Math.floor(sw/rowCount),canvas=document.createElement("canvas");canvas.width=tw;canvas.height=th;canvas.getContext("2d").drawImage(bitmap,sx+col*tw,sy+row*th,tw,th,0,0,tw,th);const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.9));if(!blob)throw Error("Không thể xử lý ảnh.");const uploaded=await post("/api/games/"+id+"/image",{dataUrl:await fileData(blob),label:"mystery-team-"+(teamIndex+1)+"-tile-"+(n+1)});tiles.push(uploaded);}
  bitmap.close();return tiles;
 }
 document.addEventListener("change",e=>{const select=e.target.closest("[data-media-type]");if(!select)return;const {team,tile}=select.dataset,kind=select.dataset.mediaType,image=select.value==="image";const text=$('[data-media-text="'+kind+'"][data-team="'+team+'"][data-tile="'+tile+'"]');const file=$('[data-media-file="'+kind+'"][data-team="'+team+'"][data-tile="'+tile+'"]');if(text)text.hidden=image;if(file)file.hidden=!image;});
