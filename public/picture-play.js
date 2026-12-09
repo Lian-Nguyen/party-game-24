@@ -32,7 +32,7 @@ function showPictureQuestion(pending,teamName){
  document.body.appendChild(overlay);
 }
 document.addEventListener("click",async e=>{
- const answer=e.target.closest("[data-picture-result]");if(answer&&!pictureActionBusy){pictureActionBusy=true;document.querySelectorAll("[data-picture-result]").forEach(x=>x.disabled=true);try{await pictureSend("resolve-tile",{correct:answer.dataset.pictureResult==="true"});await load(true);}catch(err){alert(err.message);await load(true).catch(()=>{});}finally{pictureActionBusy=false;}return;}
+ const answer=e.target.closest("[data-picture-result]");if(answer&&!pictureActionBusy){pictureActionBusy=true;document.querySelectorAll("[data-picture-result]").forEach(x=>x.disabled=true);try{await pictureSend("resolve-tile",{correct:answer.dataset.pictureResult==="true"});document.querySelectorAll(".picture-question-overlay").forEach(overlay=>overlay.remove());await load(true);}catch(err){alert(err.message);await load(true).catch(()=>{});}finally{pictureActionBusy=false;}return;}
  const tile=e.target.closest("[data-picture-tile]");if(!tile||tile.disabled||pictureActionBusy)return;pictureActionBusy=true;tile.disabled=true;
  const tileIndex=Number(tile.dataset.pictureTile),teamName=tile.closest(".picture-team-board")?.querySelector("h3")?.textContent||"ĐỘI ĐANG CHƠI";
  const loading=document.createElement("div");loading.className="picture-question-overlay";loading.innerHTML='<div class="picture-question-modal"><div class="picture-question-heading">ĐANG MỞ CÂU HỎI...</div><div class="picture-question-text">Vui lòng chờ trong giây lát</div></div>';document.body.appendChild(loading);
