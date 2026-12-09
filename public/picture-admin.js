@@ -23,9 +23,22 @@ async function uploadImageTiles(file,teamIndex){
  }
  bitmap.close();return tiles;
 }
+function mediaField(i,n,kind,item){
+ const image=item?.type==="image",value=image?(item.url||""):(item?.text||"");
+ return '<div class="picture-media-field"><label>'+ (kind==="question"?"Câu hỏi":"Đáp án")+
+ '<select data-media-type="'+kind+'" data-team="'+i+'" data-tile="'+n+'"><option value="text" '+(!image?"selected":"")+'>Chữ</option><option value="image" '+(image?"selected":"")+'>Ảnh</option></select></label>'+
+ '<textarea data-media-text="'+kind+'" data-team="'+i+'" data-tile="'+n+'" rows="2" '+(image?"hidden":"")+' placeholder="Nhập '+(kind==="question"?"câu hỏi":"đáp án")+'">'+(!image?esc(value):"")+'</textarea>'+
+ '<input data-media-file="'+kind+'" data-team="'+i+'" data-tile="'+n+'" type="file" accept="image/png,image/jpeg,image/webp" '+(image?"":"hidden")+'>'+
+ (image?'<img class="picture-media-preview" src="'+esc(value)+'" alt="Ảnh '+kind+'"><input type="hidden" data-media-url="'+kind+'" data-team="'+i+'" data-tile="'+n+'" value="'+esc(value)+'">':"")+
+ '</div>';
+}
+function mediaDisplay(item){
+ if(!item)return '<span class="muted">Chưa thiết lập</span>';
+ return item.type==="image"&&item.url?'<img class="picture-media-preview" src="'+esc(item.url)+'" alt="Nội dung">':'<p class="picture-mc-question">'+esc(item.text||"Chưa thiết lập")+'</p>';
+}
 function render(){
  $("#gameName").textContent=game.name;
- $("#teamSetup").innerHTML=game.teams.map((t,i)=>{const p=game.pictureTeams[i]||{};return '<article class="picture-team-config"><div class="picture-team-head"><h3>ĐỘI '+(i+1)+'</h3><span class="muted tiny">15 ô ảnh</span></div><label>Tên đội<input data-name="'+i+'" value="'+esc(t.name)+'" maxlength="40"></label><label>Thời gian (giây)<input data-duration="'+i+'" type="number" min="15" max="3600" value="'+(p.durationSeconds||60)+'"></label><label>Ảnh bí mật<input data-image="'+i+'" type="file" accept="image/png,image/jpeg,image/webp"></label><div class="picture-question-config"><h4>Câu hỏi cho 15 ô</h4><div class="picture-question-list">'+Array.from({length:15},(_,n)=>'<label>Ô '+(n+1)+'<textarea data-question-team="'+i+'" data-question-tile="'+n+'" rows="2" maxlength="1000" placeholder="Nhập câu hỏi cho ô '+(n+1)+'">'+esc(p.tiles?.[n]?.question||'')+'</textarea></label>').join('')+'</div></div>'+(p.imageTiles?.some(x=>x?.url)?'<div class="picture-admin-mosaic">'+p.imageTiles.map(x=>x?.url?'<img src="'+esc(x.url)+'" alt="Mảnh ảnh">':'<span></span>').join("")+'</div>':'<p class="muted tiny">Chưa tải ảnh.</p>')+'</article>';}).join("");
+ $("#teamSetup").innerHTML=game.teams.map((t,i)=>{const p=game.pictureTeams[i]||{};return '<article class="picture-team-config"><div class="picture-team-head"><h3>ĐỘI '+(i+1)+'</h3><span class="muted tiny">15 ô ảnh</span></div><label>Tên đội<input data-name="'+i+'" value="'+esc(t.name)+'" maxlength="40"></label><label>Thời gian (giây)<input data-duration="'+i+'" type="number" min="15" max="3600" value="'+(p.durationSeconds||60)+'"></label><label>Ảnh bí mật<input data-image="'+i+'" type="file" accept="image/png,image/jpeg,image/webp"></label><div class="picture-question-config"><h4>Câu hỏi & đáp án cho 15 ô</h4><div class="picture-question-list">'+Array.from({length:15},(_,n)=>{const tile=p.tiles?.[n]||{};return '<article class="picture-question-card"><b>Ô '+(n+1)+'</b>'+mediaField(i,n,"question",tile.question)+mediaField(i,n,"answer",tile.answer)+'</article>';}).join('')+'</div></div>'+(p.imageTiles?.some(x=>x?.url)?'<div class="picture-admin-mosaic">'+p.imageTiles.map(x=>x?.url?'<img src="'+esc(x.url)+'" alt="Mảnh ảnh">':'<span></span>').join("")+'</div>':'<p class="muted tiny">Chưa tải ảnh.</p>')+'</article>';}).join("");
  $("#addTeam").disabled=game.teams.length>=8;
  const turn=game.pictureTurn||{nextTeamIndex:0,activeTurn:null,pendingTile:null,completed:false},active=turn.activeTurn,team=active?game.teams[active.teamIndex]:null;
  $("#turnTitle").textContent=active?"ĐANG CHƠI · "+team.name:turn.completed?"TẤT CẢ ĐỘI ĐÃ HOÀN THÀNH":"CHỜ LƯỢT · "+(game.teams[turn.nextTeamIndex]?.name||"Đã hết đội");
