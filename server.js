@@ -61,7 +61,7 @@ function defaultGame(name, mode = "classic") {
   return {
     version: 2, name, gameMode: mode === "picture" ? "picture" : "classic", teams,
     pictureTileCount: mode === "picture" ? 15 : undefined,
-    pictureTeams: mode === "picture" ? teams.map(() => ({ imageTiles: Array(15).fill(null), durationSeconds: 60, tiles: Array.from({ length: 15 }, () => ({ question: { type: "text", text: "" }, answer: { type: "text", text: "" }, answerVisible: false, used: false, revealed: false })) })) : undefined,
+    pictureTeams: mode === "picture" ? teams.map(() => ({ imageTiles: Array(15).fill(null), durationSeconds: 60, tiles: Array.from({ length: 15 }, () => ({ question: { type: "text", text: "" }, answer: { type: "text", text: "" }, points: 10, answerVisible: false, used: false, revealed: false })) })) : undefined,
     pictureTurn: mode === "picture" ? { nextTeamIndex: 0, activeTurn: null, pendingTile: null, completed: false } : undefined,
     questions: Array.from({ length: 24 }, (_, i) => ({
       number: i + 1, playMode: "score", question: { type: "text", text: "" }, answer: { type: "text", text: "" },
@@ -144,7 +144,7 @@ function validateGameData(d) {
       return { imageTiles: Array.from({ length: tileCount }, (_, n) => imageTiles[n] && typeof imageTiles[n].url === "string" ? imageTiles[n] : null),
         imageAspectRatio: Number.isFinite(Number(old.imageAspectRatio)) && Number(old.imageAspectRatio) > 0 ? Number(old.imageAspectRatio) : 16 / 9,
         durationSeconds: Math.max(15, Math.min(3600, Number(old.durationSeconds) || 60)),
-        tiles: Array.from({ length: tileCount }, (_, n) => ({ question: normalizeMedia(tiles[n]?.question), answer: normalizeMedia(tiles[n]?.answer),
+        tiles: Array.from({ length: tileCount }, (_, n) => ({ question: normalizeMedia(tiles[n]?.question), answer: normalizeMedia(tiles[n]?.answer), points: Math.max(1, Math.min(1000, Number.isInteger(Number(tiles[n]?.points)) ? Number(tiles[n].points) : 10)),
           answerVisible: !!tiles[n]?.answerVisible, used: !!tiles[n]?.used, revealed: !!tiles[n]?.revealed })) };
     });
     const turn = d.pictureTurn || {};
@@ -304,7 +304,13 @@ app.post("/api/games/:id/picture-action", rateLimit({ windowMs: 10000, limit: 30
       const tile = team?.tiles?.[turn.pendingTile];
       if (!tile || tile.used) return fail(res, 409, "Ô này đã được xử lý.");
       tile.used = true; tile.revealed = req.body.correct; tile.answerVisible = false; turn.pendingTile = null;
-      await updateGame(g.id, d); return res.json({ ok: true, correct: req.body.correct });
+      let awarded = 0;
+      if (req.body.correct) {
+        awarded = Math.max(1, Math.min(1000, Number.isInteger(Number(tile.points)) ? Number(tile.points) : 10));
+        d.teams[turn.activeTurn.teamIndex].score += awarded;
+        d.scoreHistory = [...(d.scoreHistory || []), { id: crypto.randomUUID(), team: turn.activeTurn.teamIndex, teamName: d.teams[turn.activeTurn.teamIndex].name, delta: awarded, pictureTile: true, tileIndex: turn.pendingTile, reason: `Tự động cộng ${awarded} điểm · ô ${turn.pendingTile + 1}`, actor: "Tự động", at: new Date().toISOString() }].slice(-500);
+      }
+      await updateGame(g.id, d); return res.json({ ok: true, correct: req.body.correct, awarded, score: d.teams[turn.activeTurn.teamIndex].score });
     }
     if (Date.now() >= new Date(turn.activeTurn.startedAt).getTime() + turn.activeTurn.durationSeconds * 1000) return fail(res, 409, "Thời gian của đội đã hết.");
     if (action !== "select-tile" || !Number.isInteger(tileIndex) || tileIndex < 0 || tileIndex >= d.pictureTileCount) return fail(res, 400, "Ô ảnh không hợp lệ.");
