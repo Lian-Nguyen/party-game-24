@@ -318,7 +318,7 @@ app.post("/api/games/:id/picture-action", rateLimit({ windowMs: 10000, limit: 30
     if (!team || team.tiles[tileIndex].used) return fail(res, 409, "Ô này đã được sử dụng.");
     if (turn.pendingTile !== null && turn.pendingTile !== undefined) return fail(res, 409, "Hãy trả lời ô hiện tại trước.");
     turn.pendingTile = tileIndex;
-    await updateGame(g.id, d); res.json({ ok: true });
+    await updateGame(g.id, d); res.json({ ok: true, picturePending: { teamIndex: turn.activeTurn.teamIndex, tileIndex, question: typeof team.tiles[tileIndex].question === "string" ? { type: "text", text: team.tiles[tileIndex].question } : (team.tiles[tileIndex].question || { type: "text", text: "" }) } });
   } catch (e) { fail(res, 400, e.message); }
 });
 app.post("/api/games/:id/picture-control", adminOnly, async (req, res) => {
