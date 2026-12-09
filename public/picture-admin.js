@@ -39,7 +39,7 @@ function mediaDisplay(item){
 function render(){
  $("#gameName").textContent=game.name;
  const tileCount=game.pictureTileCount||15;$("#tileCount").value=String(tileCount);
- $("#teamSetup").innerHTML=game.teams.map((t,i)=>{const p=game.pictureTeams[i]||{};return '<article class="picture-team-config"><div class="picture-team-head"><h3>ĐỘI '+(i+1)+'</h3><span class="muted tiny">'+tileCount+' ô ảnh</span></div><label>Tên đội<input data-name="'+i+'" value="'+esc(t.name)+'" maxlength="40"></label><label>Thời gian (giây)<input data-duration="'+i+'" type="number" min="15" max="3600" value="'+(p.durationSeconds||60)+'"></label><label>Ảnh bí mật<input data-image="'+i+'" type="file" accept="image/png,image/jpeg,image/webp"></label><div class="picture-question-config"><h4>Câu hỏi & đáp án cho '+tileCount+' ô</h4><div class="picture-question-list">'+Array.from({length:tileCount},(_,n)=>{const tile=p.tiles?.[n]||{};return '<article class="picture-question-card"><b>Ô '+(n+1)+'</b>'+mediaField(i,n,"question",tile.question)+mediaField(i,n,"answer",tile.answer)+'</article>';}).join('')+'</div></div>'+(p.imageTiles?.some(x=>x?.url)?'<div class="picture-admin-mosaic">'+p.imageTiles.map(x=>x?.url?'<img src="'+esc(x.url)+'" alt="Mảnh ảnh">':'<span></span>').join("")+'</div>':'<p class="muted tiny">Chưa tải ảnh.</p>')+'</article>';}).join("");
+ $("#teamSetup").innerHTML=game.teams.map((t,i)=>{const p=game.pictureTeams[i]||{};return '<article class="picture-team-config"><div class="picture-team-head"><h3>ĐỘI '+(i+1)+'</h3><span class="muted tiny">'+tileCount+' ô ảnh</span></div><label>Tên đội<input data-name="'+i+'" value="'+esc(t.name)+'" maxlength="40"></label><label>Thời gian (giây)<input data-duration="'+i+'" type="number" min="15" max="3600" value="'+(p.durationSeconds||60)+'"></label><label>Ảnh bí mật<input data-image="'+i+'" type="file" accept="image/png,image/jpeg,image/webp"></label><div class="picture-question-config"><h4>Câu hỏi cho '+tileCount+' ô</h4><div class="picture-question-list">'+Array.from({length:tileCount},(_,n)=>{const tile=p.tiles?.[n]||{};return '<article class="picture-question-card"><b>Ô '+(n+1)+'</b>'+mediaField(i,n,"question",tile.question)+'</article>';}).join('')+'</div></div>'+(p.imageTiles?.some(x=>x?.url)?'<div class="picture-admin-mosaic">'+p.imageTiles.map(x=>x?.url?'<img src="'+esc(x.url)+'" alt="Mảnh ảnh">':'<span></span>').join("")+'</div>':'<p class="muted tiny">Chưa tải ảnh.</p>')+'</article>';}).join("");
  $("#addTeam").disabled=game.teams.length>=8;
  const turn=game.pictureTurn||{nextTeamIndex:0,activeTurn:null,pendingTile:null,completed:false},active=turn.activeTurn,team=active?game.teams[active.teamIndex]:null;
  $("#turnTitle").textContent=active?"ĐANG CHƠI · "+team.name:turn.completed?"TẤT CẢ ĐỘI ĐÃ HOÀN THÀNH":"CHỜ LƯỢT · "+(game.teams[turn.nextTeamIndex]?.name||"Đã hết đội");
@@ -65,15 +65,14 @@ $("#saveSetup").onclick=async()=>{
    game.pictureTeams[i].durationSeconds=Math.max(15,Math.min(3600,Number($('[data-duration="'+i+'"]').value)||60));
    game.pictureTeams[i].tiles=Array.from({length:game.pictureTileCount||15},(_,n)=>{
     const old=game.pictureTeams[i].tiles[n]||{};
-    const read=kind=>{
-     const type=$('[data-media-type="'+kind+'"][data-team="'+i+'"][data-tile="'+n+'"]').value;
-     if(type==="image")return {type:"image",url:$('[data-media-url="'+kind+'"][data-team="'+i+'"][data-tile="'+n+'"]')?.value||old[kind]?.url||""};
-     return {type:"text",text:$('[data-media-text="'+kind+'"][data-team="'+i+'"][data-tile="'+n+'"]').value.trim()};
-    };
-    return {...old,question:read("question"),answer:read("answer"),answerVisible:false};
+    const type=$('[data-media-type="question"][data-team="'+i+'"][data-tile="'+n+'"]').value;
+    const question=type==="image"
+     ? {type:"image",url:$('[data-media-url="question"][data-team="'+i+'"][data-tile="'+n+'"]')?.value||old.question?.url||""}
+     : {type:"text",text:$('[data-media-text="question"][data-team="'+i+'"][data-tile="'+n+'"]').value.trim()};
+    return {...old,question,answer:null,answerVisible:false};
    });
   }
-  for(let i=0;i<game.teams.length;i++)for(let n=0;n<(game.pictureTileCount||15);n++)for(const kind of ["question","answer"]){
+  for(let i=0;i<game.teams.length;i++)for(let n=0;n<(game.pictureTileCount||15);n++)for(const kind of ["question"]){
    const type=$('[data-media-type="'+kind+'"][data-team="'+i+'"][data-tile="'+n+'"]').value;
    if(type==="image"){
     const input=$('[data-media-file="'+kind+'"][data-team="'+i+'"][data-tile="'+n+'"]');
@@ -98,12 +97,12 @@ $("#saveSetup").onclick=async()=>{
   }
   toast("Đang lưu dữ liệu lên máy chủ...");
   await api("/api/games/"+id,{method:"PUT",body:JSON.stringify({data:game})});
-  await load();toast("✓ Đã lưu thiết lập, câu hỏi, đáp án và ảnh bí mật.");
+  await load();toast("✓ Đã lưu thiết lập, câu hỏi và ảnh bí mật.");
  }catch(e){toast("Không lưu được: "+e.message);alert("Không lưu được thiết lập.\n"+e.message);}
  finally{savingSetup=false;button.disabled=false;}
 };
-$("#tileCount").addEventListener("change",()=>{const count=Number($("#tileCount").value);if(!Number.isInteger(count)||count<1||count>100){toast("Số ô phải từ 1 đến 100.");return;}game.pictureTileCount=count;game.pictureTeams=game.teams.map((_,i)=>{const p=game.pictureTeams[i]||{};return {...p,imageTiles:Array(count).fill(null),tiles:Array.from({length:count},(_,n)=>p.tiles?.[n]||({question:{type:"text",text:""},answer:{type:"text",text:""},answerVisible:false,used:false,revealed:false}))};});render();toast("Đã đổi số ô. Hãy kiểm tra và lưu thiết lập.");});
-$("#addTeam").onclick=()=>{if(game.teams.length>=8)return;game.teams.push({name:"Đội "+(game.teams.length+1),score:0});game.pictureTeams.push({imageTiles:Array(game.pictureTileCount||15).fill(null),durationSeconds:60,tiles:Array.from({length:game.pictureTileCount||15},()=>({question:{type:"text",text:""},answer:{type:"text",text:""},answerVisible:false,used:false,revealed:false}))});render();};
+$("#tileCount").addEventListener("change",()=>{const count=Number($("#tileCount").value);if(!Number.isInteger(count)||count<1||count>100){toast("Số ô phải từ 1 đến 100.");return;}game.pictureTileCount=count;game.pictureTeams=game.teams.map((_,i)=>{const p=game.pictureTeams[i]||{};return {...p,imageTiles:Array(count).fill(null),tiles:Array.from({length:count},(_,n)=>p.tiles?.[n]||({question:{type:"text",text:""},answer:null,answerVisible:false,used:false,revealed:false}))};});render();toast("Đã đổi số ô. Hãy kiểm tra và lưu thiết lập.");});
+$("#addTeam").onclick=()=>{if(game.teams.length>=8)return;game.teams.push({name:"Đội "+(game.teams.length+1),score:0});game.pictureTeams.push({imageTiles:Array(game.pictureTileCount||15).fill(null),durationSeconds:60,tiles:Array.from({length:game.pictureTileCount||15},()=>({question:{type:"text",text:""},answer:null,answerVisible:false,used:false,revealed:false}))});render();};
 $("#copyLink").onclick=async()=>{const url=location.origin+"/play/"+id;try{await navigator.clipboard.writeText(url);toast("Đã copy link người chơi.");}catch{prompt("Copy link:",url);}};
 $("#finishGame").onclick=async()=>{if(!confirm("Kết thúc trò chơi và chốt bảng điểm?"))return;try{await post("/api/games/"+id+"/finish");await load();toast("Đã kết thúc trò chơi.");}catch(e){toast(e.message);}};
 $("#undo").onclick=async()=>{if(!confirm("Hoàn tác thao tác tính điểm gần nhất?"))return;try{await post("/api/games/"+id+"/undo-score");await load();}catch(e){toast(e.message);}};
