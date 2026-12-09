@@ -1,9 +1,14 @@
 const pictureEsc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let pictureTimer=null,pictureActionBusy=false,pictureTimeoutRefreshSent=false;
+const pictureQuestionImageCache=new Set();
 function pictureClock(n){return Math.floor(n/60).toString().padStart(2,"0")+":"+String(n%60).padStart(2,"0");}
 function pictureMedia(item){if(!item)return "";if(item.type==="image"&&item.url)return '<img class="picture-question-image" src="'+pictureEsc(item.url)+'" alt="Câu hỏi">';return '<div class="picture-question-text">'+pictureEsc(item.text||"")+'</div>';}
 async function pictureSend(action,extra={}){const r=await fetch("/api/games/"+location.pathname.split("/").pop()+"/picture-action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...extra})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Không thể cập nhật lượt chơi.");lastUpdated=null;return d;}
 function renderPictureGame(d){
+ window.currentPictureData=d;
+ // Preload question media only. Secret-picture slices stay private until a correct answer.
+ (d.pictureTeams||[]).forEach(team=>(team.tiles||[]).forEach(tile=>{const q=tile.question;if(q?.type==="image"&&q.url&&!pictureQuestionImageCache.has(q.url)){pictureQuestionImageCache.add(q.url);const img=new Image();img.src=q.url;}}));
+ document.querySelectorAll(".picture-question-overlay").forEach(overlay=>overlay.remove());
  const teams=d.teams||[],turn=d.pictureTurn||{},active=turn.activeTurn,activeIndex=active?active.teamIndex:-1,count=Number.isInteger(Number(d.pictureTileCount))&&Number(d.pictureTileCount)>=1&&Number(d.pictureTileCount)<=100?Number(d.pictureTileCount):15,columns=Math.min(5,count),rows=Math.ceil(count/columns);
  const remaining=active?Math.max(0,Math.ceil((Date.parse(active.startedAt)+active.durationSeconds*1000-Date.now())/1000)):0,pending=d.picturePending,visibleTeamIndex=active?activeIndex:(turn.completed?-1:Math.max(0,Math.min(Number(turn.nextTeamIndex)||0,teams.length-1)));
  // The timeout is persisted by the server on public-state refresh. Remove the
@@ -13,7 +18,7 @@ function renderPictureGame(d){
  document.querySelector(".play-title .eyebrow").textContent="MYSTERY PICTURE CHALLENGE";
  document.querySelector(".play-subtitle").textContent="Chọn ô, trả lời câu hỏi trước khi hết giờ để mở mảnh ảnh.";
  document.querySelector(".play-board-wrap .board-heading h2").textContent="BẢNG ẢNH CÁC ĐỘI";
- $("#playScores").innerHTML=teams.map((t,i)=>'<div class="play-score '+(i===activeIndex?'picture-team-active':'')+'"><div class="team-name">'+pictureEsc(t.name)+'</div><div class="team-score">'+t.score+'</div></div>').join("");
+ $("#playScores").innerHTML=teams.map((t,i)=>'<div class="play-score '+(i===activeIndex?'picture-team-active':'')+'" data-team-index="'+i+'"><div class="team-name">'+pictureEsc(t.name)+'</div><div class="team-score">'+t.score+'</div></div>').join("");
  const result=$("#gameResult");if(d.finishedAt){const ranking=d.finalRanking||teams.slice().sort((a,b)=>b.score-a.score).map((t,i)=>({name:t.name,score:t.score,rank:i+1})),wins=ranking.filter(x=>x.rank===1);result.innerHTML='<div class="game-result-card"><div class="game-result-kicker">🏆 TRÒ CHƠI ĐÃ KẾT THÚC</div><h2>ĐỘI CHIẾN THẮNG</h2><div class="winner-names">'+wins.map(x=>pictureEsc(x.name)).join(" & ")+'</div><p class="winner-score">'+(wins[0]?.score||0)+' ĐIỂM</p><div class="final-player-ranking">'+ranking.map(x=>'<div class="final-player-row '+(x.rank===1?'winner':'')+'"><span>#'+x.rank+' · '+pictureEsc(x.name)+'</span><strong>'+x.score+' điểm</strong></div>').join("")+'</div></div>';result.classList.remove("hidden");}else result.classList.add("hidden");
  $("#boardStatus").textContent=d.finishedAt?"ĐÃ KẾT THÚC":active?"ĐANG ĐẾN LƯỢT "+pictureEsc(teams[activeIndex].name):turn.completed?"ĐÃ HOÀN THÀNH CÁC LƯỢT":"CHỜ MC BẮT ĐẦU";
  $("#playTiles").innerHTML=teams.map((team,ti)=>{if(ti!==visibleTeamIndex)return "";const setup=(d.pictureTeams||[])[ti]||{},tiles=setup.tiles||[],isActive=ti===activeIndex,teamPending=isActive&&pending;
@@ -35,11 +40,32 @@ function showPictureQuestion(pending,teamName){
  document.body.appendChild(overlay);
 }
 document.addEventListener("click",async e=>{
- const answer=e.target.closest("[data-picture-result]");if(answer&&!pictureActionBusy){pictureActionBusy=true;document.querySelectorAll("[data-picture-result]").forEach(x=>x.disabled=true);try{await pictureSend("resolve-tile",{correct:answer.dataset.pictureResult==="true"});document.querySelectorAll(".picture-question-overlay").forEach(overlay=>overlay.remove());await load(true);}catch(err){alert(err.message);await load(true).catch(()=>{});}finally{pictureActionBusy=false;}return;}
+ const answer=e.target.closest("[data-picture-result]");if(answer&&!pictureActionBusy){
+  pictureActionBusy=true;document.querySelectorAll("[data-picture-result]").forEach(x=>x.disabled=true);
+  const correct=answer.dataset.pictureResult==="true";
+  try{
+   const result=await pictureSend("resolve-tile",{correct});
+   document.querySelectorAll(".picture-question-overlay").forEach(x=>x.remove());
+   const tile=document.querySelector('[data-picture-tile="'+result.tileIndex+'"]');
+   if(tile){tile.disabled=true;tile.classList.toggle("revealed",correct);tile.classList.toggle("failed",!correct);tile.classList.remove("pending");tile.textContent=correct?"":"ĐÃ SAI";
+    if(correct&&result.tileImage?.url){const img=document.createElement("img");img.className="picture-tile-image";img.alt="Mảnh ảnh đã mở";img.src=result.tileImage.url;tile.appendChild(img);}
+   }
+   const board=tile?.closest(".picture-team-board"),countLabel=board?.querySelector(".picture-board-head .muted");
+   if(countLabel&&correct){const parts=countLabel.textContent.match(/(\d+)\/(\d+)/);if(parts)countLabel.textContent=(Number(parts[1])+1)+"/"+parts[2]+" MẢNH ĐÃ MỞ";}
+   const score=document.querySelector('#playScores .play-score[data-team-index="'+result.teamIndex+'"] .team-score');if(score)score.textContent=String(result.score);
+  }catch(err){alert(err.message);await load(true).catch(()=>{});}
+  finally{pictureActionBusy=false;}
+  return;
+ }
  const tile=e.target.closest("[data-picture-tile]");if(!tile||tile.disabled||pictureActionBusy)return;pictureActionBusy=true;tile.disabled=true;
- const tileIndex=Number(tile.dataset.pictureTile),teamName=tile.closest(".picture-team-board")?.querySelector("h3")?.textContent||"ĐỘI ĐANG CHƠI";
- const loading=document.createElement("div");loading.className="picture-question-overlay";loading.innerHTML='<div class="picture-question-modal"><div class="picture-question-heading">ĐANG MỞ CÂU HỎI...</div><div class="picture-question-text">Vui lòng chờ trong giây lát</div></div>';document.body.appendChild(loading);
- try{const result=await pictureSend("select-tile",{tileIndex});loading.remove();showPictureQuestion(result.picturePending,{teamName});}
- catch(err){loading.remove();alert(err.message);await load(true).catch(()=>{});}
+ const tileIndex=Number(tile.dataset.pictureTile),teamBoard=tile.closest(".picture-team-board"),teamName=teamBoard?.querySelector("h3")?.textContent||"ĐỘI ĐANG CHƠI";
+ const teamIndex=Number(document.querySelector("#playScores .picture-team-active")?.dataset.teamIndex??-1);
+ const pendingQuestion=window.currentPictureData?.pictureTeams?.[teamIndex]?.tiles?.[tileIndex]?.question;
+ if(pendingQuestion)showPictureQuestion({tileIndex,question:pendingQuestion},{teamName});
+ else {const loading=document.createElement("div");loading.className="picture-question-overlay";loading.innerHTML='<div class="picture-question-modal"><div class="picture-question-heading">ĐANG MỞ CÂU HỎI...</div><div class="picture-question-text">Vui lòng chờ trong giây lát</div></div>';document.body.appendChild(loading);}
+ try{
+  const result=await pictureSend("select-tile",{tileIndex});
+  if(!pendingQuestion){document.querySelectorAll(".picture-question-overlay").forEach(x=>x.remove());showPictureQuestion(result.picturePending,{teamName});}
+ }catch(err){document.querySelectorAll(".picture-question-overlay").forEach(x=>x.remove());alert(err.message);await load(true).catch(()=>{});}
  finally{pictureActionBusy=false;}
 });
