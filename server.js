@@ -268,22 +268,22 @@ app.post("/api/games/:id/image", adminOnly, async (req, res) => {
 app.post("/api/games/:id/picture-action", rateLimit({ windowMs: 10000, limit: 30 }), async (req, res) => {
   try {
     const g = await getGame(req.params.id); if (!g) return fail(res, 404, "Không tìm thấy trò chơi.");
-    const d = g.data, turn = d.pictureTurn, tileIndex = Number(req.body?.tileIndex);
+    const d = g.data, turn = d.pictureTurn, tileIndex = Number(req.body?.tileIndex), action = clean(req.body?.action, 30);
     if (d.finishedAt) return fail(res, 409, "Trò chơi đã kết thúc.");
     if (d.gameMode !== "picture" || !turn?.activeTurn) return fail(res, 409, "Chưa có đội bắt đầu lượt.");
-    if (req.body?.action === "reveal-answer") {
-      const pendingTeam = d.pictureTeams[turn.activeTurn.teamIndex], pending = pendingTeam?.tiles?.[turn.pendingTile];
-      if (turn.pendingTile === null || !pending || pending.used) return fail(res, 409, "Không có câu hỏi đang chờ.");
-      if (pending.answerVisible) return fail(res, 409, "Đáp án đã được hiển thị.");
-      pending.answerVisible = true;
-      await updateGame(g.id, d); return res.json({ ok: true });
-    }
     if (Date.now() >= new Date(turn.activeTurn.startedAt).getTime() + turn.activeTurn.durationSeconds * 1000) return fail(res, 409, "Thời gian của đội đã hết.");
-    if (req.body?.action !== "select-tile" || !Number.isInteger(tileIndex) || tileIndex < 0 || tileIndex >= d.pictureTileCount) return fail(res, 400, "Ô ảnh không hợp lệ.");
     const team = d.pictureTeams[turn.activeTurn.teamIndex];
+    if (action === "resolve-tile") {
+      if (turn.pendingTile === null || turn.pendingTile === undefined) return fail(res, 409, "Chưa có ô nào đang chờ trả lời.");
+      if (typeof req.body?.correct !== "boolean") return fail(res, 400, "Vui lòng chọn Đúng hoặc Sai.");
+      const tile = team?.tiles?.[turn.pendingTile];
+      if (!tile || tile.used) return fail(res, 409, "Ô này đã được xử lý.");
+      tile.used = true; tile.revealed = req.body.correct; tile.answerVisible = false; turn.pendingTile = null;
+      await updateGame(g.id, d); return res.json({ ok: true, correct: req.body.correct });
+    }
+    if (action !== "select-tile" || !Number.isInteger(tileIndex) || tileIndex < 0 || tileIndex >= d.pictureTileCount) return fail(res, 400, "Ô ảnh không hợp lệ.");
     if (!team || team.tiles[tileIndex].used) return fail(res, 409, "Ô này đã được sử dụng.");
-    if (turn.pendingTile !== null) return fail(res, 409, "Đang chờ MC xác nhận ô hiện tại.");
-    team.tiles[tileIndex].answerVisible = false;
+    if (turn.pendingTile !== null && turn.pendingTile !== undefined) return fail(res, 409, "Hãy trả lời ô hiện tại trước.");
     turn.pendingTile = tileIndex;
     await updateGame(g.id, d); res.json({ ok: true });
   } catch (e) { fail(res, 400, e.message); }
