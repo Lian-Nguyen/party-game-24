@@ -458,6 +458,12 @@ app.post("/api/games/:id/finish", adminOnly, async (req, res) => {
     const g = await getGame(req.params.id); if (!g) return fail(res, 404, "Không tìm thấy trò chơi.");
     const d = g.data;
     if (d.finishedAt) return fail(res, 409, "Trò chơi đã được kết thúc.");
+    if (d.gameMode === "picture") {
+      d.teams.forEach((team, teamIndex) => {
+        const tiles = d.pictureTeams?.[teamIndex]?.tiles || [];
+        team.score = tiles.reduce((total, tile) => total + (tile.revealed ? Math.max(1, Math.min(1000, Number.isInteger(Number(tile.points)) ? Number(tile.points) : 10)) : 0), 0);
+      });
+    }
     const sorted = d.teams.map(t => ({ name: t.name, score: t.score })).sort((a, b) => b.score - a.score);
     const ranking = sorted.map((team, index, all) => ({
       rank: index > 0 && team.score === all[index - 1].score ? all[index - 1].rank : index + 1,
