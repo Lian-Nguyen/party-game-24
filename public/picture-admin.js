@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s),id=location.pathname.split("/").pop();
-let game=null,polling=false,timer=null;
+let game=null,polling=false,timer=null,savingSetup=false;
 async function api(url,options={}){const r=await fetch(url,{credentials:"same-origin",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Có lỗi xảy ra.");return d;}
 const post=(url,body={})=>api(url,{method:"POST",body:JSON.stringify(body)});
 function toast(s){$("#status").textContent=s;}
@@ -54,12 +54,52 @@ function render(){
 }
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function control(action,extra={}){try{await post("/api/games/"+id+"/picture-control",{action,...extra});await load();toast("Đã cập nhật lượt chơi.");}catch(e){toast(e.message);}}
-$("#saveSetup").onclick=async()=>{try{
- for(let i=0;i<game.teams.length;i++){game.teams[i].name=$('[data-name="'+i+'"]').value.trim()||("Đội "+(i+1));game.pictureTeams[i].durationSeconds=Math.max(15,Math.min(3600,Number($('[data-duration="'+i+'"]').value)||60));game.pictureTeams[i].tiles=Array.from({length:game.pictureTileCount||15},(_,n)=>{const old=game.pictureTeams[i].tiles[n]||{};const read=kind=>{const type=$('[data-media-type="'+kind+'"][data-team="'+i+'"][data-tile="'+n+'"]').value;if(type==="image")return {type:"image",url:$('[data-media-url="'+kind+'"][data-team="'+i+'"][data-tile="'+n+'"]')?.value||old[kind]?.url||""};return {type:"text",text:$('[data-media-text="'+kind+'"][data-team="'+i+'"][data-tile="'+n+'"]').value.trim()};};return {...old,question:read("question"),answer:read("answer"),answerVisible:false};});}
- for(let i=0;i<game.teams.length;i++)for(let n=0;n<(game.pictureTileCount||15);n++)for(const kind of ["question","answer"]){const type=$('[data-media-type="'+kind+'"][data-team="'+i+'"][data-tile="'+n+'"]').value;if(type==="image"){const input=$('[data-media-file="'+kind+'"][data-team="'+i+'"][data-tile="'+n+'"]');if(input.files[0]){const uploaded=await post("/api/games/"+id+"/image",{dataUrl:await fileData(input.files[0]),label:"team-"+(i+1)+"-tile-"+(n+1)+"-"+kind});game.pictureTeams[i].tiles[n][kind]={type:"image",url:uploaded.url,path:uploaded.path};}else if(!game.pictureTeams[i].tiles[n][kind]?.url)throw Error("Vui lòng chọn ảnh "+kind+" cho Đội "+(i+1)+", ô "+(n+1)+".");}}
- await api("/api/games/"+id,{method:"PUT",body:JSON.stringify({data:game})});
- for(let i=0;i<game.teams.length;i++){const file=$('[data-image="'+i+'"]').files[0];if(file)game.pictureTeams[i].imageTiles=await uploadImageTiles(file,i,game.pictureTileCount||15);if(!game.pictureTeams[i].imageTiles?.length||!game.pictureTeams[i].imageTiles.every(x=>x?.url))throw Error("Vui lòng chọn ảnh bí mật cho Đội "+(i+1)+" (cần tải lại ảnh sau khi đổi số ô).");}
- await api("/api/games/"+id,{method:"PUT",body:JSON.stringify({data:game})});await load();toast("Đã lưu thiết lập và ảnh.");}catch(e){toast(e.message);}};
+$("#saveSetup").onclick=async()=>{
+ if(savingSetup)return;
+ const button=$("#saveSetup");savingSetup=true;button.disabled=true;toast("Đang lưu thiết lập và tải ảnh lên...");
+ try{
+  for(let i=0;i<game.teams.length;i++){
+   game.teams[i].name=$('[data-name="'+i+'"]').value.trim()||("Đội "+(i+1));
+   game.pictureTeams[i].durationSeconds=Math.max(15,Math.min(3600,Number($('[data-duration="'+i+'"]').value)||60));
+   game.pictureTeams[i].tiles=Array.from({length:game.pictureTileCount||15},(_,n)=>{
+    const old=game.pictureTeams[i].tiles[n]||{};
+    const read=kind=>{
+     const type=$('[data-media-type="'+kind+'"][data-team="'+i+'"][data-tile="'+n+'"]').value;
+     if(type==="image")return {type:"image",url:$('[data-media-url="'+kind+'"][data-team="'+i+'"][data-tile="'+n+'"]')?.value||old[kind]?.url||""};
+     return {type:"text",text:$('[data-media-text="'+kind+'"][data-team="'+i+'"][data-tile="'+n+'"]').value.trim()};
+    };
+    return {...old,question:read("question"),answer:read("answer"),answerVisible:false};
+   });
+  }
+  for(let i=0;i<game.teams.length;i++)for(let n=0;n<(game.pictureTileCount||15);n++)for(const kind of ["question","answer"]){
+   const type=$('[data-media-type="'+kind+'"][data-team="'+i+'"][data-tile="'+n+'"]').value;
+   if(type==="image"){
+    const input=$('[data-media-file="'+kind+'"][data-team="'+i+'"][data-tile="'+n+'"]');
+    if(input.files[0]){
+     toast("Đang tải ảnh câu hỏi/đáp án · Đội "+(i+1)+", ô "+(n+1)+"...");
+     const uploaded=await post("/api/games/"+id+"/image",{dataUrl:await fileData(input.files[0]),label:"team-"+(i+1)+"-tile-"+(n+1)+"-"+kind});
+     game.pictureTeams[i].tiles[n][kind]={type:"image",url:uploaded.url,path:uploaded.path};
+    }else if(!game.pictureTeams[i].tiles[n][kind]?.url){
+     throw Error("Vui lòng chọn ảnh "+kind+" cho Đội "+(i+1)+", ô "+(n+1)+".");
+    }
+   }
+  }
+  for(let i=0;i<game.teams.length;i++){
+   const file=$('[data-image="'+i+'"]').files[0];
+   if(file){
+    toast("Đang xử lý ảnh bí mật cho "+game.teams[i].name+"...");
+    game.pictureTeams[i].imageTiles=await uploadImageTiles(file,i,game.pictureTileCount||15);
+   }
+   if(!Array.isArray(game.pictureTeams[i].imageTiles)||game.pictureTeams[i].imageTiles.length!==(game.pictureTileCount||15)||!game.pictureTeams[i].imageTiles.every(x=>x?.url)){
+    throw Error("Thiếu ảnh bí mật của "+game.teams[i].name+". Vui lòng chọn ảnh cho đội này rồi lưu lại.");
+   }
+  }
+  toast("Đang lưu dữ liệu lên máy chủ...");
+  await api("/api/games/"+id,{method:"PUT",body:JSON.stringify({data:game})});
+  await load();toast("✓ Đã lưu thiết lập, câu hỏi, đáp án và ảnh bí mật.");
+ }catch(e){toast("Không lưu được: "+e.message);alert("Không lưu được thiết lập.\n"+e.message);}
+ finally{savingSetup=false;button.disabled=false;}
+};
 $("#tileCount").addEventListener("change",()=>{const count=Number($("#tileCount").value);if(!Number.isInteger(count)||count<1||count>100){toast("Số ô phải từ 1 đến 100.");return;}game.pictureTileCount=count;game.pictureTeams=game.teams.map((_,i)=>{const p=game.pictureTeams[i]||{};return {...p,imageTiles:Array(count).fill(null),tiles:Array.from({length:count},(_,n)=>p.tiles?.[n]||({question:{type:"text",text:""},answer:{type:"text",text:""},answerVisible:false,used:false,revealed:false}))};});render();toast("Đã đổi số ô. Hãy kiểm tra và lưu thiết lập.");});
 $("#addTeam").onclick=()=>{if(game.teams.length>=8)return;game.teams.push({name:"Đội "+(game.teams.length+1),score:0});game.pictureTeams.push({imageTiles:Array(game.pictureTileCount||15).fill(null),durationSeconds:60,tiles:Array.from({length:game.pictureTileCount||15},()=>({question:{type:"text",text:""},answer:{type:"text",text:""},answerVisible:false,used:false,revealed:false}))});render();};
 $("#copyLink").onclick=async()=>{const url=location.origin+"/play/"+id;try{await navigator.clipboard.writeText(url);toast("Đã copy link người chơi.");}catch{prompt("Copy link:",url);}};
@@ -67,5 +107,5 @@ $("#finishGame").onclick=async()=>{if(!confirm("Kết thúc trò chơi và chố
 $("#undo").onclick=async()=>{if(!confirm("Hoàn tác thao tác tính điểm gần nhất?"))return;try{await post("/api/games/"+id+"/undo-score");await load();}catch(e){toast(e.message);}};
 $("#newRound").onclick=async()=>{if(!confirm("Bắt đầu ván mới? Giữ nguyên ảnh và thời lượng, mở lại các ô theo số lượng đã thiết lập."))return;try{await post("/api/games/"+id+"/new-round");await load();toast("Đã bắt đầu ván mới.");}catch(e){toast(e.message);}};
 $("#logout").onclick=async()=>{await post("/api/auth/logout");location.href="/admin";};
-async function boot(){try{await api("/api/auth/me");await load();setInterval(async()=>{if(polling)return;polling=true;try{const latest=await api("/api/games/"+id+"/admin");if(latest.updated_at!==lastUpdated){game=latest.data;lastUpdated=latest.updated_at;const editing=document.activeElement?.closest("#teamSetup");const hasChosenFile=[...document.querySelectorAll("[data-image]")].some(input=>input.files?.length);if(!editing&&!hasChosenFile)render();}}catch{}finally{polling=false;}},1500);}catch(e){location.href="/admin";}}
+async function boot(){try{await api("/api/auth/me");await load();setInterval(async()=>{if(polling)return;polling=true;try{const latest=await api("/api/games/"+id+"/admin");if(latest.updated_at!==lastUpdated){const editing=!!document.activeElement?.closest("#teamSetup");const hasChosenFile=[...document.querySelectorAll("#teamSetup input[type=file]")].some(input=>input.files?.length);if(savingSetup||editing||hasChosenFile)return;game=latest.data;lastUpdated=latest.updated_at;render();}}catch{}finally{polling=false;}},1500);}catch(e){location.href="/admin";}}
 boot();
