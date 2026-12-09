@@ -110,7 +110,7 @@ function validateGameData(d) {
     const turn = d.pictureTurn || {};
     d.pictureTurn = { nextTeamIndex: Math.max(0, Math.min(d.teams.length, Number(turn.nextTeamIndex) || 0)),
       activeTurn: turn.activeTurn && Number.isInteger(Number(turn.activeTurn.teamIndex)) ? turn.activeTurn : null,
-      pendingTile: Number.isInteger(Number(turn.pendingTile)) ? Number(turn.pendingTile) : null, completed: !!turn.completed };
+      pendingTile: turn.pendingTile !== null && turn.pendingTile !== undefined && Number.isInteger(Number(turn.pendingTile)) ? Number(turn.pendingTile) : null, completed: !!turn.completed };
   }
   d.teams.forEach(t => {
     if (!t || !clean(t.name, 40) || !Number.isFinite(Number(t.score))) throw new Error("Tên đội hoặc điểm không hợp lệ.");
