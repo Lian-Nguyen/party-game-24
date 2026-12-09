@@ -46,15 +46,15 @@ function render(){
  const canAdvanceTeam=!active&&(!!turn.teamFinished||(currentTeamTiles.length>0&&currentTeamTiles.every(tile=>tile.used)));
  $("#turnTitle").textContent=active?"ĐANG CHƠI · "+team.name:turn.completed?"TẤT CẢ ĐỘI ĐÃ HOÀN THÀNH":"CHỜ LƯỢT · "+(game.teams[turn.nextTeamIndex]?.name||"Đã hết đội");
  if(active){const left=Math.max(0,Math.ceil((Date.parse(active.startedAt)+active.durationSeconds*1000-Date.now())/1000));$("#turnDescription").innerHTML='Đồng hồ còn <strong id="countdown">'+fmt(left)+'</strong> · '+left+" giây";}else $("#turnDescription").textContent="Thời gian chỉ chạy khi MC bắt đầu lượt của đội.";
- $("#turnActions").innerHTML=active?'<button id="endTurn" class="btn danger">Kết thúc lượt</button>':(canAdvanceTeam?'<button id="nextTeam" class="btn primary">Chuyển sang đội tiếp theo →</button>':(!turn.completed?'<button id="startTurn" class="btn primary">▶ Bắt đầu lượt</button>':(turn.scoresRevealed?'<strong class="muted tiny">Đã công bố điểm cho người chơi</strong>':'<button id="revealScores" class="btn primary">🏆 Hiển thị điểm cho người chơi</button>')));
+ $("#turnActions").innerHTML=turn.completed?(turn.scoresRevealed?'<strong class="muted tiny">Đã công bố đội chiến thắng cho người chơi</strong>':'<button id="revealScores" class="btn primary">🏆 Hiển thị đội chiến thắng</button>'):'<div class="picture-turn-buttons">'+(active?'<button id="endTurn" class="btn danger">Kết thúc lượt</button>':'<button id="startTurn" class="btn primary">▶ Bắt đầu lượt '+esc(game.teams[turn.nextTeamIndex]?.name||"")+'</button>')+'<button id="nextTeam" class="btn '+(active?'danger':'secondary')+'">Chuyển sang đội tiếp theo →</button></div>';
  const pendingSetup=active&&turn.pendingTile!==null&&turn.pendingTile!==undefined?game.pictureTeams?.[active.teamIndex]?.tiles?.[turn.pendingTile]:null;
  $("#pendingControl").innerHTML=pendingSetup?'<div class="picture-pending"><h3>'+esc(team.name)+' đang trả lời ô số '+(turn.pendingTile+1)+'</h3><h4>CÂU HỎI</h4>'+mediaDisplay(pendingSetup.question)+'<p>Người chơi sẽ tự chọn ĐÚNG hoặc SAI trên màn hình của họ.</p></div>':'<p class="muted tiny">Chưa có ô nào chờ người chơi trả lời.</p>';
  $("#scores").innerHTML=game.teams.map((t,i)=>'<div class="picture-score-row"><strong>'+esc(t.name)+'</strong><b>'+t.score+' điểm</b></div>').join("");
  const rank=game.teams.slice().sort((a,b)=>b.score-a.score);$("#ranking").innerHTML=rank.map((t,i)=>'<div class="ranking-row"><span>#'+(i+1)+' · '+esc(t.name)+'</span><b>'+t.score+' điểm</b></div>').join("");
  $("#startTurn")?.addEventListener("click",()=>control("start"));
- $("#nextTeam")?.addEventListener("click",()=>{if(confirm("Chuyển lượt sang đội tiếp theo?"))control("next-team");});
+ $("#nextTeam")?.addEventListener("click",()=>{const last=Number(turn.nextTeamIndex)>=game.teams.length-1;if(confirm(last?"Kết thúc lượt các đội và hiển thị ảnh tổng kết?":"Dừng lượt hiện tại và chuyển sang đội tiếp theo?"))control("next-team");});
  $("#endTurn")?.addEventListener("click",()=>{if(confirm("Kết thúc lượt đội này?"))control("end");});
- $("#revealScores")?.addEventListener("click",()=>{if(confirm("Công bố điểm và bảng xếp hạng cho tất cả người chơi?"))control("reveal-scores");});
+ $("#revealScores")?.addEventListener("click",()=>{if(confirm("Hiển thị đội chiến thắng cho tất cả người chơi?"))control("reveal-scores");});
 
  if(timer)clearInterval(timer);if(active)timer=setInterval(()=>{const left=Math.max(0,Math.ceil((Date.parse(active.startedAt)+active.durationSeconds*1000-Date.now())/1000));const el=$("#countdown");if(el)el.textContent=fmt(left);},250);
 }
