@@ -4,7 +4,8 @@ async function api(url,options={}){const r=await fetch(url,{credentials:"same-or
 const post=(url,body={})=>api(url,{method:"POST",body:JSON.stringify(body)});
 function toast(s){$("#status").textContent=s;}
 function fmt(s){return Math.floor(s/60).toString().padStart(2,"0")+":"+(s%60).toString().padStart(2,"0");}
-async function load(){const d=await api("/api/games/"+id+"/admin");game=d.data;if(game.gameMode!=="picture")throw Error("Đây không phải trò chơi Đoán hình.");render();}
+let lastUpdated=null;
+async function load(){const row=await api("/api/games/"+id+"/admin");game=row.data;lastUpdated=row.updated_at;if(game.gameMode!=="picture")throw Error("Đây không phải trò chơi Đoán hình.");render();}
 async function upload(file,i){if(file.size>8*1024*1024)throw Error("Ảnh tối đa 8 MB.");const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});return post("/api/games/"+id+"/image",{dataUrl:data,label:"mystery-team-"+(i+1)});}
 function render(){
  $("#gameName").textContent=game.name;
@@ -37,5 +38,5 @@ $("#finishGame").onclick=async()=>{if(!confirm("Kết thúc trò chơi và chố
 $("#undo").onclick=async()=>{if(!confirm("Hoàn tác thao tác tính điểm gần nhất?"))return;try{await post("/api/games/"+id+"/undo-score");await load();}catch(e){toast(e.message);}};
 $("#newRound").onclick=async()=>{if(!confirm("Bắt đầu ván mới? Giữ nguyên ảnh và thời lượng, mở lại 15 ô cho mỗi đội."))return;try{await post("/api/games/"+id+"/new-round");await load();toast("Đã bắt đầu ván mới.");}catch(e){toast(e.message);}};
 $("#logout").onclick=async()=>{await post("/api/auth/logout");location.href="/admin";};
-async function boot(){try{await api("/api/auth/me");await load();setInterval(async()=>{if(polling)return;polling=true;try{const latest=await api("/api/games/"+id+"/admin");if(latest.data.updated_at!==game.updated_at){game=latest.data;render();}}catch{}finally{polling=false;}},1500);}catch(e){location.href="/admin";}}
+async function boot(){try{await api("/api/auth/me");await load();setInterval(async()=>{if(polling)return;polling=true;try{const latest=await api("/api/games/"+id+"/admin");if(latest.updated_at!==lastUpdated){game=latest.data;lastUpdated=latest.updated_at;render();}}catch{}finally{polling=false;}},1500);}catch(e){location.href="/admin";}}
 boot();
