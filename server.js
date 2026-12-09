@@ -142,6 +142,7 @@ function validateGameData(d) {
         ? { type: "image", url: item.url }
         : { type: "text", text: clean(item?.text ?? (typeof item === "string" ? item : ""), 10000) };
       return { imageTiles: Array.from({ length: tileCount }, (_, n) => imageTiles[n] && typeof imageTiles[n].url === "string" ? imageTiles[n] : null),
+        imageAspectRatio: Number.isFinite(Number(old.imageAspectRatio)) && Number(old.imageAspectRatio) > 0 ? Number(old.imageAspectRatio) : 16 / 9,
         durationSeconds: Math.max(15, Math.min(3600, Number(old.durationSeconds) || 60)),
         tiles: Array.from({ length: tileCount }, (_, n) => ({ question: normalizeMedia(tiles[n]?.question), answer: normalizeMedia(tiles[n]?.answer),
           answerVisible: !!tiles[n]?.answerVisible, used: !!tiles[n]?.used, revealed: !!tiles[n]?.revealed })) };
