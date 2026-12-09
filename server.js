@@ -91,7 +91,7 @@ function publicGame(game) {
     d.pictureTeams = (d.pictureTeams || []).map(team => ({
       durationSeconds: team.durationSeconds,
       imageAspectRatio: Number(team.imageAspectRatio) > 0 ? Number(team.imageAspectRatio) : 16 / 9,
-      finalImageTiles: d.pictureTurn?.completed ? (team.imageTiles || []) : null,
+      finalImageTiles: (d.pictureTurn?.completed || Number(d.pictureTurn?.nextTeamIndex) >= (d.teams || []).length) ? (team.imageTiles || []) : null,
       tiles: team.tiles.map((tile, index) => ({
         used: !!tile.used, revealed: !!tile.revealed,
         question: tile.question || { type: "text", text: "" },

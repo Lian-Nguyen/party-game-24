@@ -492,3 +492,40 @@
 @media(max-width:760px){
  .picture-play-mode .picture-grid{width:min(100%,calc((100dvh - 155px)*var(--picture-ratio,1.7778)))}
 }
+
+
+/* Game 2 final recap: show every team's complete secret picture as a clear gallery. */
+.picture-play-mode .picture-final-gallery{
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));
+ align-items:start;
+ gap:clamp(16px,2vw,28px);
+ width:100%;
+}
+.picture-play-mode .picture-final-team{
+ width:100%;
+ min-width:0;
+ padding:clamp(10px,1.5vw,18px);
+ border:1px solid rgba(84,214,208,.32);
+ border-radius:16px;
+ background:rgba(12,21,39,.92);
+}
+.picture-play-mode .picture-final-team .picture-board-head{margin-bottom:10px}
+.picture-play-mode .picture-final-team .picture-board-head h3{font-size:clamp(16px,1.8vw,22px)}
+.picture-play-mode .picture-final-team .picture-grid.picture-final-grid{
+ display:flex;
+ flex-direction:column;
+ width:100%;
+ max-width:100%;
+ height:auto!important;
+ min-height:0!important;
+ aspect-ratio:var(--picture-ratio,16/9)!important;
+ margin:0 auto!important;
+ overflow:hidden;
+}
+.picture-play-mode .picture-final-grid .picture-grid-row{display:flex;flex:1 1 0;width:100%;min-height:0}
+.picture-play-mode .picture-final-grid .picture-tile{display:block;flex:1 1 0;width:0;min-width:0;min-height:0;padding:0!important;aspect-ratio:auto!important}
+.picture-play-mode .picture-final-grid .picture-tile-image{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:fill}
+@media(max-width:760px){
+ .picture-play-mode .picture-final-gallery{grid-template-columns:minmax(0,1fr);gap:14px}
+}
