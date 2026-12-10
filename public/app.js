@@ -32,6 +32,15 @@ async function openGame(id){
     $("#gameList").classList.add("hidden");$("#editor").classList.remove("hidden");renderEditor();window.PartyMcMusic?.init(id);
   }catch(e){toast(e.message,true);}
 }
+
+// Tải lại trạng thái trò chơi sau mỗi thao tác MC (chấm điểm, chuyển điểm, khóa ô...).
+async function refreshGame(){
+  if(!state.gameId) return;
+  const g=await api(`/api/games/${state.gameId}/admin`);
+  if(g.data.gameMode==="picture") return;
+  state.game=g.data;
+  renderEditor();
+}
 function renderEditor(){
   const d=state.game;$("#gameName").value=d.name;$("#gameTitle").textContent=d.name;
   $("#teamsEditor").innerHTML=d.teams.map((t,i)=>`<label class="team-editor-row"><span>ĐỘI ${i+1}</span><div class="team-editor-fields"><input data-team-input="${i}" value="${esc(t.name)}" maxlength="40" aria-label="Tên đội ${i+1}">${d.teams.length>2?`<button type="button" class="btn ghost team-remove" data-remove-team="${i}" aria-label="Xóa đội ${i+1}">×</button>`:""}</div></label>`).join("");
