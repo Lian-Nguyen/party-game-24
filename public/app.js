@@ -219,7 +219,9 @@ async function pollLiveAdminState(){
   state.game.musicControl=live.musicControl||state.game.musicControl;
   state.game.finishedAt=live.finishedAt||null;
   state.game.finalRanking=live.finalRanking||null;
-  renderScores();
+  // Không dựng lại khu vực chấm điểm khi MC đang chọn đội nhận điểm chuyển.
+  // Nếu renderScores chạy trong bước này, dropdown và nút xác nhận sẽ bị xóa mỗi 2 giây.
+  if(!document.querySelector("#recipientTeamSelect")) renderScores();
  }catch(e){/* Keep the admin console usable during temporary network interruptions. */}
  finally{livePollInFlight=false;}
 }
