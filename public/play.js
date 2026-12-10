@@ -63,12 +63,11 @@ function render(d){
  }).join("");
  const modal=$("#questionModal");
  if(finished||!selected||modalHiddenFor===active.number){modal.classList.add("hidden");modal.setAttribute("aria-hidden","true");return;}
- const qa=active.playMode!=="score";
+ const qa=active.playMode==="qa";
  const rule=active.scoreRule||{mode:"add",target:"selected",targetTeam:0,points:20};
  const points=Math.max(1,Number(rule.points)||20);
- const subtract=rule.mode==="subtract";
- const targetTeam=subtract?d.teams[Number(rule.targetTeam)||0]:null;
- $("#revealNumber").textContent=`THỬ THÁCH · Ô SỐ ${active.number} · ${subtract?"−":"+"}${points} ĐIỂM`;
+ const subtract=rule.mode==="subtract"||rule.mode==="subtract-transfer"||rule.mode==="subtract-only";
+ $("#revealNumber").textContent=active.playMode==="missed"?`MẤT LƯỢT · Ô SỐ ${active.number}`:`THỬ THÁCH · Ô SỐ ${active.number} · ${subtract?"−":"+"}${points} ĐIỂM`;
  $("#revealQuestion").classList.remove("hidden");
  $("#revealAnswer").classList.remove("hidden");
  if(qa&&!active.answerVisible){
@@ -83,10 +82,10 @@ function render(d){
    $("#revealQuestion").innerHTML='<div class="inline-answer-label">ĐÁP ÁN</div>'+content(active.answer);
    $("#revealQuestion").classList.add("answer-stage");
   }else{
-   $("#revealQuestion").innerHTML=`<div class="inline-answer-label">KẾT QUẢ CỦA Ô NÀY</div><div class="score-result-summary">${subtract?`ĐỘI ${esc(targetTeam?.name||"không xác định")} BỊ TRỪ ${points} ĐIỂM`:`Đội được chọn sẽ được cộng ${points} điểm`}</div>`;
+   $("#revealQuestion").innerHTML=active.playMode==="missed"?'<div class="inline-answer-label">MẤT LƯỢT</div><div class="score-result-summary">Lượt này không cộng điểm và không trừ điểm.</div>':`<div class="inline-answer-label">KẾT QUẢ CỦA Ô NÀY</div><div class="score-result-summary">${subtract?"Đội do MC chọn sẽ bị trừ "+points+" điểm":`Đội được chọn sẽ được cộng ${points} điểm`}</div>`;
    $("#revealQuestion").classList.add("answer-stage");
   }
-  $("#revealAnswer").innerHTML=scoringControls(d,active);
+  $("#revealAnswer").innerHTML=active.playMode==="missed"?'<div class="score-awarded">MC SẼ XÁC NHẬN MẤT LƯỢT · 0 ĐIỂM</div>':scoringControls(d,active);
  }
  modal.classList.remove("hidden");modal.setAttribute("aria-hidden","false");
 }
