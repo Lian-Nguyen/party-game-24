@@ -31,7 +31,6 @@ function scoringControls(d,active){
  return "";
 }
 function render(d){
- const game1Music=$("#game1Music");if(game1Music)game1Music.hidden=d.gameMode==="picture";
  if(d.gameMode==="picture"){renderPictureGame(d);return;}
  const previous=currentData;currentData=d;$("#playName").textContent=d.name;document.title=d.name+" · Sân chơi";
  $("#playScores").innerHTML=d.teams.map(t=>`<div class="play-score"><div class="team-name">${esc(t.name)}</div><div class="team-score">${t.score}</div></div>`).join("");
