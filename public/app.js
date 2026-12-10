@@ -144,7 +144,7 @@ function renderScores(){
    }else{
      let controls="";
      if(ready&&mode==="add") controls=`${starControls}<div class="active-team-awards">${d.teams.map((t,i)=>{const value=points*(state.hopeStarTeam===i?2:1);return `<button class="btn primary" data-award="${i}" data-number="${active.number}">${state.hopeStarTeam===i?"⭐ ":""}Cộng ${value} · ${esc(t.name)}</button>`;}).join("")}</div>`;
-     else if(ready&&mode==="subtract-transfer") controls=`${starControls}<div class="penalty-pick"><p><strong>Chọn đội bị trừ điểm:</strong></p><div class="active-team-awards">${d.teams.map((t,i)=>`<button class="btn danger" data-penalty="${i}" data-number="${active.number}">${state.hopeStarTeam===i?"⭐ Trừ "+(points*2):"Trừ "+points} · ${esc(t.name)}</button>`).join("")}</div></div>`;
+     else if(ready&&mode==="subtract-transfer") controls=`${starControls}<div class="penalty-pick"><p><strong>Đội bạn chọn sẽ bị trừ điểm và cộng số điểm đó cho đội khác:</strong></p><div class="active-team-awards">${d.teams.map((t,i)=>`<button class="btn danger" data-penalty="${i}" data-number="${active.number}">${state.hopeStarTeam===i?"⭐ Trừ "+(points*2):"Trừ "+points} · ${esc(t.name)}</button>`).join("")}</div></div>`;
      else if(ready&&mode==="subtract-only") controls=`${starControls}<div class="penalty-pick"><p><strong>Chọn đội bị trừ điểm:</strong></p><div class="active-team-awards">${d.teams.map((t,i)=>`<button class="btn danger" data-deduct="${i}" data-number="${active.number}">${state.hopeStarTeam===i?"⭐ Trừ "+(points*2):"Trừ "+points} · ${esc(t.name)}</button>`).join("")}</div></div>`;
      $("#activeAward").innerHTML=`<div class="active-award-card"><div><strong>Ô ĐANG CHỜ MC CHẤM ĐIỂM · Ô ${active.number}</strong><p>${active.playMode==="score"?"Ô chỉ tính điểm":(active.answerVisible?"Đáp án đã hiển thị":"Chờ MC hiển thị đáp án")} · ${mode==="add"?`Cộng ${points} điểm cho đội được chọn (có thể x2 bằng Ngôi sao)`:mode==="subtract-transfer"?`Trừ điểm đội MC chọn và chuyển sang đội khác (có thể x2 bằng Ngôi sao)`:`Chỉ trừ điểm đội MC chọn (có thể x2 bằng Ngôi sao)`}</p></div>${ready?controls:'<span class="muted tiny">Chưa thể chấm điểm · MC cần hiển thị đáp án trước</span>'}</div>`;
    }
@@ -160,7 +160,7 @@ function renderScores(){
    const team=Number(b.dataset.penalty),number=Number(b.dataset.number),base=Math.max(1,Number(active.scoreRule?.points)||20),useHopeStar=state.hopeStarTeam===team,points=base*(useHopeStar?2:1);
    const wrap=b.closest(".active-award-card");
    const options=d.teams.map((t,i)=>i!==team?`<option value="${i}">${esc(t.name)}</option>`:"").join("");
-   wrap.querySelector(".penalty-pick").innerHTML=`<p><strong>${esc(d.teams[team].name)} bị trừ ${points} điểm. Chọn đội nhận:</strong></p><select id="recipientTeamSelect">${options}</select><button class="btn primary" id="confirmTransfer" type="button">Xác nhận chuyển điểm</button>`;
+   wrap.querySelector(".penalty-pick").innerHTML=`<p><strong>${esc(d.teams[team].name)} sẽ bị trừ ${points} điểm và cộng số điểm đó cho đội khác. Chọn đội nhận:</strong></p><select id="recipientTeamSelect">${options}</select><button class="btn primary" id="confirmTransfer" type="button">Xác nhận chuyển điểm</button>`;
    wrap.querySelector("#confirmTransfer").onclick=async()=>{
      const recipientTeam=Number(wrap.querySelector("#recipientTeamSelect").value);
      if(!confirm(`${useHopeStar?"⭐ DÙNG NGÔI SAO HY VỌNG · ":""}Chuyển ${points} điểm từ ${d.teams[team].name} sang ${d.teams[recipientTeam].name}?`))return;
