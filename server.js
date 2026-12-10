@@ -310,6 +310,8 @@ app.put("/api/games/:id", adminOnly, async (req, res) => {
   try {
     const old = await getGame(req.params.id); if (!old) return fail(res, 404, "Không tìm thấy trò chơi.");
     const d = validateGameData(req.body?.data);
+    const latestMusic = normalizeMusicControl(old.data.musicControl);
+    if (d.musicControl.revision < latestMusic.revision) d.musicControl = latestMusic;
     const updated = await updateGame(old.id, d);
     res.json({ ok: true, updated_at: updated.updated_at });
   } catch (e) {
