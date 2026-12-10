@@ -534,3 +534,11 @@
 .picture-play-mode .picture-final-cell.hidden{background:linear-gradient(145deg,#26344f,#111a2c);border-style:dashed;color:#aab6cd}
 .picture-play-mode .picture-final-mark{font-size:clamp(9px,1vw,14px);font-weight:900;letter-spacing:.5px}
 
+
+/* Built-in game audio controls */
+.audio-controls{position:fixed;right:14px;bottom:14px;z-index:11000;display:grid;grid-template-columns:auto;gap:7px;width:min(230px,calc(100vw - 28px));padding:10px 12px;border:1px solid rgba(84,214,208,.32);border-radius:14px;background:rgba(9,16,31,.94);box-shadow:0 8px 28px #0007;backdrop-filter:blur(10px);font-size:11px;color:#dce8ff}
+.audio-controls button{min-height:34px;padding:7px 10px;border:1px solid rgba(84,214,208,.4);border-radius:9px;background:#172c43;color:#eaffff;font:inherit;font-weight:850;cursor:pointer}
+.audio-controls.audio-enabled button{background:linear-gradient(120deg,#126c62,#174b64)}
+.audio-controls label{display:grid;grid-template-columns:65px 1fr;align-items:center;gap:8px;font-weight:750}
+.audio-controls input{width:100%;accent-color:#54d6d0}
+@media(max-width:600px){.audio-controls{right:8px;bottom:8px;width:174px;padding:8px 9px;gap:5px}.audio-controls label{grid-template-columns:57px 1fr;font-size:10px}}

@@ -32,11 +32,12 @@ function scoringControls(d,active){
 }
 function render(d){
  if(d.gameMode==="picture"){renderPictureGame(d);return;}
- currentData=d;$("#playName").textContent=d.name;document.title=d.name+" · Sân chơi";
+ const previous=currentData;currentData=d;$("#playName").textContent=d.name;document.title=d.name+" · Sân chơi";
  $("#playScores").innerHTML=d.teams.map(t=>`<div class="play-score"><div class="team-name">${esc(t.name)}</div><div class="team-score">${t.score}</div></div>`).join("");
  const active=d.activeQuestion?d.questions.find(x=>x.number===d.activeQuestion):null;
  const selected=!!(active&&active.questionVisible);
  const finished=!!d.finishedAt;
+ if(previous&&window.PartyAudio){const oldActive=previous.activeQuestion?previous.questions?.find(x=>x.number===previous.activeQuestion):null;if(active&&(!oldActive||oldActive.number!==active.number||(!oldActive.questionVisible&&active.questionVisible)))PartyAudio.play("question");else if(active&&oldActive&&!oldActive.answerVisible&&active.answerVisible)PartyAudio.play("answer");if(!previous.finishedAt&&finished)PartyAudio.play("win");}
  const ranking=Array.isArray(d.finalRanking)&&d.finalRanking.length?d.finalRanking:d.teams.map(t=>({name:t.name,score:t.score})).sort((a,b)=>b.score-a.score).map((t,i)=>({...t,rank:i+1}));
  const winners=ranking.filter(t=>t.rank===1);
  $("#boardStatus").textContent=finished?"ĐÃ KẾT THÚC TRÒ CHƠI":selected?`ĐANG CHƠI Ô ${active.number} / 24`:"CHỌN MỘT Ô ĐỂ BẮT ĐẦU";
@@ -92,7 +93,7 @@ document.addEventListener("click",e=>{
  if(e.target.closest("#questionModalClose")||e.target.id==="questionModal"){closeQuestionModal();return;}
  const b=e.target.closest("[data-action]");if(!b||b.disabled)return;
  const action=b.dataset.action;if(action==="open-modal"){openQuestionModal();return;}
- playerAction(action,Number(b.dataset.number),b.dataset.team===undefined?undefined:Number(b.dataset.team));
+ if(window.PartyAudio)PartyAudio.play(action==="reveal-answer"?"answer":"click");playerAction(action,Number(b.dataset.number),b.dataset.team===undefined?undefined:Number(b.dataset.team));
 });
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#questionModal").classList.contains("hidden"))closeQuestionModal();});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)load(true);});

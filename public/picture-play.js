@@ -4,7 +4,9 @@ const pictureQuestionImageCache=new Set();
 function pictureClock(n){return Math.floor(n/60).toString().padStart(2,"0")+":"+String(n%60).padStart(2,"0");}
 function pictureMedia(item){if(!item)return "";if(item.type==="image"&&item.url)return '<img class="picture-question-image" src="'+pictureEsc(item.url)+'" alt="Câu hỏi">';return '<div class="picture-question-text">'+pictureEsc(item.text||"")+'</div>';}
 async function pictureSend(action,extra={}){const r=await fetch("/api/games/"+location.pathname.split("/").pop()+"/picture-action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...extra})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Không thể cập nhật lượt chơi.");lastUpdated=null;return d;}
+let previousPictureData=null;
 function renderPictureGame(d){
+ const previous=previousPictureData;previousPictureData=d;
  $("#playName").textContent=d.name||"";
  document.title=(d.name||"Trò chơi")+" · Sân chơi";
  window.currentPictureData=d;
@@ -14,6 +16,7 @@ function renderPictureGame(d){
  document.querySelectorAll(".picture-question-overlay").forEach(overlay=>overlay.remove());
  const teams=d.teams||[],turn=d.pictureTurn||{},active=turn.activeTurn,activeIndex=active?active.teamIndex:-1,count=Number.isInteger(Number(d.pictureTileCount))&&Number(d.pictureTileCount)>=1&&Number(d.pictureTileCount)<=100?Number(d.pictureTileCount):15,columns=Math.min(5,count),rows=Math.ceil(count/columns);
  const remaining=active?Math.max(0,Math.ceil((Date.parse(active.startedAt)+active.durationSeconds*1000-Date.now())/1000)):0,pending=d.picturePending,teamCount=Math.max(teams.length,(d.pictureTeams||[]).length),allTeamsFinished=!!turn.completed||Number(turn.nextTeamIndex)>=teamCount,visibleTeamIndex=active?activeIndex:(allTeamsFinished?-1:Math.max(0,Math.min(Number(turn.nextTeamIndex)||0,teamCount-1)));
+ if(previous&&window.PartyAudio){const oldTurn=previous.pictureTurn?.activeTurn,oldPending=previous.picturePending;const oldTiles=previous.pictureTeams?.flatMap(t=>t.tiles||[])||[],newTiles=d.pictureTeams?.flatMap(t=>t.tiles||[])||[];if(active&&(!oldTurn||oldTurn.teamIndex!==active.teamIndex))PartyAudio.play("start");if(pending&&(!oldPending||oldPending.tileIndex!==pending.tileIndex||oldPending.teamIndex!==pending.teamIndex))PartyAudio.play("question");if(newTiles.some((t,i)=>t?.revealed&&!oldTiles[i]?.revealed))PartyAudio.play("reveal");if(!previous.finishedAt&&d.finishedAt)PartyAudio.play("win");}
  // The timeout is persisted by the server on public-state refresh. Remove the
  // separately mounted body overlay as soon as the server no longer reports a pending question.
  if(!pending)document.querySelectorAll(".picture-question-overlay").forEach(overlay=>overlay.remove());
@@ -36,7 +39,7 @@ function renderPictureGame(d){
  else if(d.finishedAt)info.innerHTML='<strong>TRÒ CHƠI ĐÃ KẾT THÚC</strong>';
  else if(active)info.innerHTML='<strong>'+pictureEsc(teams[activeIndex].name)+'</strong><small>'+(pending?'Đang trả lời ô '+(pending.tileIndex+1):'Chọn một ô trên bảng ảnh để nhận câu hỏi.')+'</small>';
  else info.innerHTML='<strong>'+(allTeamsFinished?'ĐÃ HẾT LƯỢT':'CHỜ MC BẮT ĐẦU LƯỢT')+'</strong><small>Chỉ đội đang có lượt mới được chọn ô.</small>';
- if(pictureTimer)clearInterval(pictureTimer);pictureTimeoutRefreshSent=false;if(active)pictureTimer=setInterval(()=>{const left=Math.max(0,Math.ceil((Date.parse(active.startedAt)+active.durationSeconds*1000-Date.now())/1000)),el=$("#picturePlayerClock");if(el)el.textContent=pictureClock(left);if(left===0){document.querySelectorAll(".picture-tile[data-picture-tile],[data-picture-result]").forEach(button=>button.disabled=true);document.querySelectorAll(".picture-question-overlay").forEach(overlay=>overlay.remove());if(!pictureTimeoutRefreshSent){pictureTimeoutRefreshSent=true;load(true).catch(()=>{});}}},250);
+ if(pictureTimer)clearInterval(pictureTimer);pictureTimeoutRefreshSent=false;if(active)pictureTimer=setInterval(()=>{const left=Math.max(0,Math.ceil((Date.parse(active.startedAt)+active.durationSeconds*1000-Date.now())/1000)),el=$("#picturePlayerClock");if(el)el.textContent=pictureClock(left);if(left===0){if(window.PartyAudio&&!pictureTimeoutRefreshSent)PartyAudio.play("timeout");document.querySelectorAll(".picture-tile[data-picture-tile],[data-picture-result]").forEach(button=>button.disabled=true);document.querySelectorAll(".picture-question-overlay").forEach(overlay=>overlay.remove());if(!pictureTimeoutRefreshSent){pictureTimeoutRefreshSent=true;load(true).catch(()=>{});}}},250);
 }
 function showPictureQuestion(pending,teamName){
  const old=document.querySelector(".picture-question-overlay");if(old)old.remove();
@@ -47,7 +50,7 @@ function showPictureQuestion(pending,teamName){
 document.addEventListener("click",async e=>{
  const answer=e.target.closest("[data-picture-result]");if(answer&&!pictureActionBusy){
   pictureActionBusy=true;document.querySelectorAll("[data-picture-result]").forEach(x=>x.disabled=true);
-  const correct=answer.dataset.pictureResult==="true";
+  const correct=answer.dataset.pictureResult==="true";if(window.PartyAudio)PartyAudio.play(correct?"correct":"wrong");
   try{
    const result=await pictureSend("resolve-tile",{correct});
    document.querySelectorAll(".picture-question-overlay").forEach(x=>x.remove());
@@ -64,7 +67,7 @@ document.addEventListener("click",async e=>{
   return;
  }
  const tile=e.target.closest("[data-picture-tile]");if(!tile||tile.disabled||pictureActionBusy)return;pictureActionBusy=true;tile.disabled=true;
- const tileIndex=Number(tile.dataset.pictureTile),teamBoard=tile.closest(".picture-team-board"),teamName=teamBoard?.querySelector("h3")?.textContent||"ĐỘI ĐANG CHƠI";
+ if(window.PartyAudio)PartyAudio.play("click");const tileIndex=Number(tile.dataset.pictureTile),teamBoard=tile.closest(".picture-team-board"),teamName=teamBoard?.querySelector("h3")?.textContent||"ĐỘI ĐANG CHƠI";
  const teamIndex=Number(document.querySelector("#playScores .picture-team-active")?.dataset.teamIndex??-1);
  const pendingQuestion=window.currentPictureData?.pictureTeams?.[teamIndex]?.tiles?.[tileIndex]?.question;
  if(pendingQuestion)showPictureQuestion({tileIndex,question:pendingQuestion},{teamName});

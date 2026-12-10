@@ -1,0 +1,22 @@
+(()=>{
+ const KEY="party-game-audio-v1";
+ let prefs={enabled:false,music:0.22,effects:0.72};
+ try{prefs={...prefs,...JSON.parse(localStorage.getItem(KEY)||"{}")} }catch{}
+ let ctx=null,musicBus=null,effectBus=null,musicTimer=null,step=0,duckTimer=null;
+ const melody=[659.25,783.99,987.77,783.99,587.33,698.46,880,698.46,523.25,659.25,783.99,659.25,587.33,698.46,880,1046.5];
+ function save(){try{localStorage.setItem(KEY,JSON.stringify(prefs))}catch{};paint();}
+ function setup(){if(ctx)return;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;ctx=new AC();musicBus=ctx.createGain();effectBus=ctx.createGain();musicBus.gain.value=prefs.music;effectBus.gain.value=prefs.effects;musicBus.connect(ctx.destination);effectBus.connect(ctx.destination);}
+ function tone(freq,start,duration,volume=.12,wave="sine",bus=effectBus){if(!ctx||!bus)return;const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=wave;osc.frequency.setValueAtTime(freq,start);gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,volume),start+.025);gain.gain.exponentialRampToValueAtTime(.0001,start+duration);osc.connect(gain);gain.connect(bus);osc.start(start);osc.stop(start+duration+.04);}
+ function musicTick(){if(!ctx||!prefs.enabled)return;const now=ctx.currentTime,notes=[melody[step%melody.length],melody[(step+4)%melody.length]];tone(notes[0],now,.32,.045,"triangle",musicBus);if(step%2===0)tone(notes[1]/2,now,.38,.028,"sine",musicBus);if(step%4===0){const bass=[130.81,146.83,164.81,196][Math.floor(step/4)%4];tone(bass,now,.72,.035,"triangle",musicBus);}step++;}
+ function startMusic(){setup();if(!ctx)return;ctx.resume?.();if(musicTimer)clearInterval(musicTimer);musicTick();musicTimer=setInterval(musicTick,360);}
+ function stopMusic(){if(musicTimer)clearInterval(musicTimer);musicTimer=null;}
+ const patterns={
+  start:[[523,0],[659,.12],[784,.24],[1047,.42]],question:[[659,0],[784,.12],[988,.24]],answer:[[784,0],[988,.13],[1175,.28]],correct:[[784,0],[988,.12],[1175,.24],[1568,.42]],wrong:[[330,0],[277,.18],[220,.38]],lucky:[[784,0],[988,.12],[1175,.24],[1568,.38],[1760,.55]],timeout:[[440,0],[330,.22],[220,.48]],reveal:[[523,0],[659,.16],[784,.32],[1047,.52]],win:[[523,0],[659,.16],[784,.32],[1047,.5],[1319,.72],[1568,.95]],click:[[880,0]]
+ };
+ function play(name){if(!prefs.enabled)return;setup();if(!ctx)return;ctx.resume?.();const list=patterns[name]||patterns.click,now=ctx.currentTime;list.forEach(([f,t],i)=>tone(f,now+t,.18,name==="click"?.045:.11,i%2?"triangle":"sine",effectBus));if(musicBus){musicBus.gain.cancelScheduledValues(now);musicBus.gain.setTargetAtTime(prefs.music*.28,now,.035);if(duckTimer)clearTimeout(duckTimer);duckTimer=setTimeout(()=>{if(ctx&&musicBus&&prefs.enabled)musicBus.gain.setTargetAtTime(prefs.music,ctx.currentTime,.18)},850);}}
+ function paint(){const btn=document.querySelector("#audioToggle");if(btn)btn.textContent=prefs.enabled?"♫ Âm thanh: BẬT":"♫ Bật âm thanh";const m=document.querySelector("#musicVolume"),e=document.querySelector("#effectVolume");if(m)m.value=String(Math.round(prefs.music*100));if(e)e.value=String(Math.round(prefs.effects*100));document.querySelector("#audioControls")?.classList.toggle("audio-enabled",prefs.enabled);}
+ function enable(){prefs.enabled=true;setup();if(ctx)ctx.resume?.();if(musicBus)musicBus.gain.setTargetAtTime(prefs.music,ctx.currentTime,.15);startMusic();save();}
+ function disable(){prefs.enabled=false;stopMusic();if(ctx&&musicBus)musicBus.gain.setTargetAtTime(0,ctx.currentTime,.08);save();}
+ document.addEventListener("DOMContentLoaded",()=>{paint();document.querySelector("#audioToggle")?.addEventListener("click",()=>prefs.enabled?disable():enable());document.querySelector("#musicVolume")?.addEventListener("input",e=>{prefs.music=Number(e.target.value)/100;if(musicBus&&ctx)musicBus.gain.setTargetAtTime(prefs.enabled?prefs.music:0,ctx.currentTime,.05);save();});document.querySelector("#effectVolume")?.addEventListener("input",e=>{prefs.effects=Number(e.target.value)/100;if(effectBus)effectBus.gain.setTargetAtTime(prefs.effects,ctx.currentTime,.05);save();});});
+ window.PartyAudio={play,enable,disable,get enabled(){return prefs.enabled;}};
+})();
