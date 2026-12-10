@@ -82,6 +82,7 @@ function defaultGame(name, mode = "classic") {
     version: 2, name, gameMode: mode === "picture" ? "picture" : "classic", teams,
     musicControl: normalizeMusicControl({ trackId: "starlight", playing: false, revision: 0 }),
     pictureTileCount: mode === "picture" ? 15 : undefined,
+    secretPicturePoints: mode === "picture" ? 50 : undefined,
     pictureTeams: mode === "picture" ? teams.map(() => ({ imageTiles: Array(15).fill(null), durationSeconds: 60, tiles: Array.from({ length: 15 }, () => ({ question: { type: "text", text: "" }, answer: { type: "text", text: "" }, points: 10, answerVisible: false, used: false, revealed: false })) })) : undefined,
     pictureTurn: mode === "picture" ? { nextTeamIndex: 0, activeTurn: null, pendingTile: null, completed: false, scoresRevealed: false, teamFinished: false } : undefined,
     questions: Array.from({ length: 24 }, (_, i) => ({
@@ -174,13 +175,14 @@ function validateGameData(d) {
     const tileCount = Number.isInteger(Number(d.pictureTileCount)) && Number(d.pictureTileCount) >= 1 && Number(d.pictureTileCount) <= 100 ? Number(d.pictureTileCount) : 15;
     d.pictureTileCount = tileCount;
     const existing = Array.isArray(d.pictureTeams) ? d.pictureTeams : [];
+    d.secretPicturePoints = Math.max(1, Math.min(10000, Number.isInteger(Number(d.secretPicturePoints)) ? Number(d.secretPicturePoints) : 50));
     d.pictureTeams = d.teams.map((team, i) => {
       const old = existing[i] || {}, tiles = Array.isArray(old.tiles) ? old.tiles : [];
       const imageTiles = Array.isArray(old.imageTiles) ? old.imageTiles : [];
       const normalizeMedia = item => item?.type === "image" && typeof item.url === "string" && item.url.startsWith("http")
         ? { type: "image", url: item.url }
         : { type: "text", text: clean(item?.text ?? (typeof item === "string" ? item : ""), 10000) };
-      return { imageTiles: Array.from({ length: tileCount }, (_, n) => imageTiles[n] && typeof imageTiles[n].url === "string" ? imageTiles[n] : null),
+      return { secretBonusAwarded: !!old.secretBonusAwarded, imageTiles: Array.from({ length: tileCount }, (_, n) => imageTiles[n] && typeof imageTiles[n].url === "string" ? imageTiles[n] : null),
         imageAspectRatio: Number.isFinite(Number(old.imageAspectRatio)) && Number(old.imageAspectRatio) > 0 ? Number(old.imageAspectRatio) : 16 / 9,
         durationSeconds: Math.max(15, Math.min(3600, Number(old.durationSeconds) || 60)),
         tiles: Array.from({ length: tileCount }, (_, n) => ({ question: normalizeMedia(tiles[n]?.question), answer: normalizeMedia(tiles[n]?.answer), points: Math.max(1, Math.min(1000, Number.isInteger(Number(tiles[n]?.points)) ? Number(tiles[n].points) : 10)),
@@ -327,7 +329,7 @@ app.post("/api/games/:id/duplicate", adminOnly, async (req, res) => {
     const copy = structuredClone(source.data);
     copy.name = clean(req.body?.name, 100) || `${copy.name} - Bản sao`;
     if (copy.gameMode === "picture") {
-      copy.pictureTeams.forEach(team => team.tiles.forEach(tile => { tile.used = false; tile.revealed = false; tile.answerVisible = false; }));
+      copy.pictureTeams.forEach(team => { team.secretBonusAwarded = false; team.tiles.forEach(tile => { tile.used = false; tile.revealed = false; tile.answerVisible = false; }); });
       copy.pictureTurn = { nextTeamIndex: 0, activeTurn: null, pendingTile: null, completed: false, scoresRevealed: false, teamFinished: false };
     }
     copy.teams.forEach((t, i) => { t.score = 0; });
@@ -390,6 +392,13 @@ app.post("/api/games/:id/picture-action", rateLimit({ windowMs: 10000, limit: 30
       });
     }
     if (Date.now() >= new Date(turn.activeTurn.startedAt).getTime() + turn.activeTurn.durationSeconds * 1000) return fail(res, 409, "Thời gian của đội đã hết.");
+    if (action === "skip-tile") {
+      if (turn.pendingTile === null || turn.pendingTile === undefined) return fail(res, 409, "Không có ô nào đang chờ để bỏ qua.");
+      const skippedTileIndex = turn.pendingTile;
+      turn.pendingTile = null;
+      await updateGame(g.id, d);
+      return res.json({ ok: true, skipped: true, tileIndex: skippedTileIndex, teamIndex: turn.activeTurn.teamIndex });
+    }
     if (action !== "select-tile" || !Number.isInteger(tileIndex) || tileIndex < 0 || tileIndex >= d.pictureTileCount) return fail(res, 400, "Ô ảnh không hợp lệ.");
     if (!team || team.tiles[tileIndex].used) return fail(res, 409, "Ô này đã được sử dụng.");
     if (turn.pendingTile !== null && turn.pendingTile !== undefined) return fail(res, 409, "Hãy trả lời ô hiện tại trước.");
@@ -402,7 +411,14 @@ app.post("/api/games/:id/picture-control", adminOnly, async (req, res) => {
     const g = await getGame(req.params.id); if (!g) return fail(res, 404, "Không tìm thấy trò chơi.");
     const d = g.data, turn = d.pictureTurn, action = clean(req.body?.action, 30);
     if (d.gameMode !== "picture" || d.finishedAt) return fail(res, 409, "Chế độ đoán hình không khả dụng.");
-    if (action === "reveal-scores") {
+    if (action === "award-secret-bonus") {
+      const teamIndex = Number(req.body?.teamIndex), team = d.teams[teamIndex], setup = d.pictureTeams?.[teamIndex];
+      if (!Number.isInteger(teamIndex) || !team || !setup) return fail(res, 400, "Đội không hợp lệ.");
+      if (setup.secretBonusAwarded) return fail(res, 409, "Đội này đã nhận điểm thưởng ảnh bí mật.");
+      const points = Math.max(1, Math.min(10000, Number.isInteger(Number(d.secretPicturePoints)) ? Number(d.secretPicturePoints) : 50));
+      setup.secretBonusAwarded = true; team.score += points;
+      d.scoreHistory = [...(d.scoreHistory || []), { id: crypto.randomUUID(), team: teamIndex, teamName: team.name, delta: points, pictureSecretBonus: true, reason: `Thưởng đoán đúng ảnh bí mật · ${points} điểm`, actor: "MC", at: new Date().toISOString() }].slice(-500);
+    } else if (action === "reveal-scores") {
       if (!turn.completed) return fail(res, 409, "Chỉ có thể công bố điểm sau khi tất cả đội hoàn thành.");
       turn.scoresRevealed = true;
     } else if (action === "next-team") {
@@ -575,6 +591,7 @@ app.post("/api/games/:id/undo-score", adminOnly, async (req, res) => {
     if (Number.isInteger(last.transferTeam) && d.teams[last.transferTeam] && Number.isFinite(Number(last.transferDelta))) {
       d.teams[last.transferTeam].score -= Number(last.transferDelta);
     }
+    if (last.pictureSecretBonus === true && d.pictureTeams?.[last.team]) d.pictureTeams[last.team].secretBonusAwarded = false;
     if (last.pictureTile === true && Number.isInteger(last.tileIndex) && d.pictureTeams?.[last.team]?.tiles?.[last.tileIndex]) {
       const tile = d.pictureTeams[last.team].tiles[last.tileIndex];
       tile.used = false; tile.revealed = false; tile.answerVisible = false;
@@ -601,7 +618,7 @@ app.post("/api/games/:id/finish", adminOnly, async (req, res) => {
     if (d.gameMode === "picture") {
       d.teams.forEach((team, teamIndex) => {
         const tiles = d.pictureTeams?.[teamIndex]?.tiles || [];
-        team.score = tiles.reduce((total, tile) => total + (tile.revealed ? Math.max(1, Math.min(1000, Number.isInteger(Number(tile.points)) ? Number(tile.points) : 10)) : 0), 0);
+        team.score = tiles.reduce((total, tile) => total + (tile.revealed ? Math.max(1, Math.min(1000, Number.isInteger(Number(tile.points)) ? Number(tile.points) : 10)) : 0), 0) + (d.pictureTeams?.[teamIndex]?.secretBonusAwarded ? Math.max(1, Math.min(10000, Number(d.secretPicturePoints) || 50)) : 0);
       });
     }
     const sorted = d.teams.map(t => ({ name: t.name, score: t.score })).sort((a, b) => b.score - a.score);
@@ -628,7 +645,7 @@ app.post("/api/games/:id/new-round", adminOnly, async (req, res) => {
     d.teams.forEach(t => { t.score = 0; t.hopeStarUsed = false; });
     d.questions.forEach(q => { q.used = false; q.questionVisible = false; q.answerVisible = false; q.scoreAwarded = false; });
     if (d.gameMode === "picture") {
-      d.pictureTeams.forEach(team => team.tiles.forEach(tile => { tile.used = false; tile.revealed = false; tile.answerVisible = false; }));
+      d.pictureTeams.forEach(team => { team.secretBonusAwarded = false; team.tiles.forEach(tile => { tile.used = false; tile.revealed = false; tile.answerVisible = false; }); });
       d.pictureTurn = { nextTeamIndex: 0, activeTurn: null, pendingTile: null, completed: false, scoresRevealed: false, teamFinished: false };
     }
     d.activeQuestion = null; d.scoreHistory = []; d.finishedAt = null; d.finalRanking = null;
