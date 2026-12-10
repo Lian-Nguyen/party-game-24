@@ -21,6 +21,12 @@ const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SER
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
 const BUCKET = process.env.SUPABASE_BUCKET || "party-game-images";
+const MUSIC_TRACKS = [{"id":"starlight","name":"1 · Starlight – Uplifting EDM Dance","url":"https://iljhrfxugyujkynddqug.supabase.co/storage/v1/object/public/party-game-audio/studiokolomna-starlight-uplifting-edm-dance-273876.mp3"},{"id":"gorilla","name":"2 · Gorilla I EDM","url":"https://iljhrfxugyujkynddqug.supabase.co/storage/v1/object/public/party-game-audio/nest-beatzofficial-gorilla-i-edm-278831.mp3"},{"id":"house-party","name":"3 · EDM House Party Night Club","url":"https://iljhrfxugyujkynddqug.supabase.co/storage/v1/object/public/party-game-audio/plattenberg-peter-bengtsson-edm-house-party-night-club-231595.mp3"},{"id":"night-club","name":"5 · Night Club Party Dance Music","url":"https://iljhrfxugyujkynddqug.supabase.co/storage/v1/object/public/party-game-audio/soulfuljamtracks-night-club-party-dance-music-319041.mp3"},{"id":"dance-party","name":"6 · Dance Party Music","url":"https://iljhrfxugyujkynddqug.supabase.co/storage/v1/object/public/party-game-audio/bfcmusic-dance-party-music-485873.mp3"},{"id":"dropper","name":"7 · Dropper","url":"https://iljhrfxugyujkynddqug.supabase.co/storage/v1/object/public/party-game-audio/origin_music-dropper-476917.mp3"}];
+function normalizeMusicControl(value) {
+  const track = MUSIC_TRACKS.find(item => item.id === value?.trackId) || MUSIC_TRACKS[0];
+  return { trackId: track.id, url: track.url, playing: !!value?.playing,
+    revision: Number.isFinite(Number(value?.revision)) ? Number(value.revision) : 0 };
+}
 const MAX_IMAGE = Number(process.env.MAX_IMAGE_MB || 8) * 1024 * 1024;
 const POLL_MS = Math.max(1000, Number(process.env.POLL_INTERVAL_MS || 2500));
 
@@ -74,6 +80,7 @@ function defaultGame(name, mode = "classic") {
   const teams = mode === "picture" ? Array.from({ length: 3 }, (_, i) => ({ name: `Đội ${i + 1}`, score: 0 })) : [{ name: "Đội 1", score: 0 }, { name: "Đội 2", score: 0 }];
   return {
     version: 2, name, gameMode: mode === "picture" ? "picture" : "classic", teams,
+    musicControl: normalizeMusicControl({ trackId: "starlight", playing: false, revision: 0 }),
     pictureTileCount: mode === "picture" ? 15 : undefined,
     pictureTeams: mode === "picture" ? teams.map(() => ({ imageTiles: Array(15).fill(null), durationSeconds: 60, tiles: Array.from({ length: 15 }, () => ({ question: { type: "text", text: "" }, answer: { type: "text", text: "" }, points: 10, answerVisible: false, used: false, revealed: false })) })) : undefined,
     pictureTurn: mode === "picture" ? { nextTeamIndex: 0, activeTurn: null, pendingTile: null, completed: false, scoresRevealed: false, teamFinished: false } : undefined,
@@ -126,6 +133,7 @@ function publicGame(game) {
     d.teams = d.teams.map(team => ({ ...team, score: null }));
     d.finalRanking = null;
   } else if (d.gameMode === "picture") d.pictureScoresHidden = false;
+  d.musicControl = normalizeMusicControl(d.musicControl);
   return { id: game.id, updated_at: game.updated_at, ...d };
 }
 function completePictureTurnIfTilesDone(data) {
@@ -205,6 +213,7 @@ function validateGameData(d) {
     q.scoreRule = { mode, target: mode === "subtract" ? "fixed" : "selected", targetTeam, points };
   });
   d.name = clean(d.name, 100) || "Party Game 24";
+  d.musicControl = normalizeMusicControl(d.musicControl);
   d.scoreHistory = Array.isArray(d.scoreHistory) ? d.scoreHistory.slice(-500) : [];
   d.rounds = Array.isArray(d.rounds) ? d.rounds.slice(-100) : [];
   return d;
@@ -269,6 +278,27 @@ app.get("/api/games/:id/admin", adminOnly, async (req, res) => {
     res.json(g);
   } catch (e) { fail(res, 500, e.message); }
 });
+app.post("/api/games/:id/music-control", adminOnly, async (req, res) => {
+  try {
+    const g = await getGame(req.params.id); if (!g) return fail(res, 404, "Không tìm thấy trò chơi.");
+    const d = g.data, control = normalizeMusicControl(d.musicControl), action = clean(req.body?.action, 20);
+    if (action === "select") {
+      const track = MUSIC_TRACKS.find(item => item.id === clean(req.body?.trackId, 40));
+      if (!track) return fail(res, 400, "Bài nhạc không hợp lệ.");
+      control.trackId = track.id; control.url = track.url; control.playing = true;
+    } else if (action === "play") control.playing = true;
+    else if (action === "pause") control.playing = false;
+    else if (action === "next") {
+      const index = MUSIC_TRACKS.findIndex(item => item.id === control.trackId);
+      const track = MUSIC_TRACKS[(index + 1) % MUSIC_TRACKS.length];
+      control.trackId = track.id; control.url = track.url; control.playing = true;
+    } else return fail(res, 400, "Lệnh điều khiển nhạc không hợp lệ.");
+    control.revision += 1; d.musicControl = control;
+    await updateGame(g.id, d);
+    res.set("Cache-Control", "no-store").json({ ok: true, musicControl: control });
+  } catch (e) { fail(res, 400, e.message); }
+});
+
 app.get("/api/games/:id/public", async (req, res) => {
   try {
     let g = await getGame(req.params.id); if (!g) return fail(res, 404, "Không tìm thấy trò chơi.");
