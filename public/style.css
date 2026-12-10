@@ -544,3 +544,6 @@
 @media(max-width:600px){.audio-controls{right:8px;bottom:8px;width:174px;padding:8px 9px;gap:5px}.audio-controls label{grid-template-columns:57px 1fr;font-size:10px}}
 
 
+
+/* MC synchronized music controls */
+.mc-music-panel{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;margin:18px 0;padding:20px}.mc-music-controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap;min-width:min(100%,420px)}.mc-music-controls label{display:grid;gap:7px;flex:1;min-width:220px;font-weight:600}.mc-music-controls select{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line,#334155);border-radius:10px;background:var(--panel,#101827);color:inherit}.mc-music-controls .actions{display:flex;gap:8px;flex-wrap:wrap}@media(max-width:600px){.mc-music-panel{align-items:stretch}.mc-music-controls{min-width:100%;display:grid}.mc-music-controls label{min-width:0}.mc-music-controls .actions>*{flex:1}}

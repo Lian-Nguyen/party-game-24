@@ -29,7 +29,7 @@ function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&l
 $("#createGame").onclick=async()=>{const name=prompt("Tên bộ trò chơi:","Party Game mới");if(name===null)return;const choice=prompt("Chọn chế độ:\\n1 - Party Game 24 (bảng 24 ô)\\n2 - Đoán hình bí ẩn (15 ô/đội)","1");if(choice===null)return;const mode=choice.trim()==="2"?"picture":"classic";try{const g=await post("/api/games",{name,mode});if(mode==="picture")location.href=`/picture-admin/${g.id}`;else await openGame(g.id);}catch(e){toast(e.message,true);}};
 async function openGame(id){
   try{const g=await api(`/api/games/${id}/admin`);if(g.data.gameMode==="picture"){location.href=`/picture-admin/${id}`;return;}state.game=g.data;state.gameId=id;state.selected=null;
-    $("#gameList").classList.add("hidden");$("#editor").classList.remove("hidden");renderEditor();
+    $("#gameList").classList.add("hidden");$("#editor").classList.remove("hidden");renderEditor();window.PartyMcMusic?.init(id);
   }catch(e){toast(e.message,true);}
 }
 function renderEditor(){
@@ -175,6 +175,7 @@ async function pollLiveAdminState(){
    q.used=remote.used;q.questionVisible=remote.questionVisible;q.answerVisible=remote.answerVisible;q.scoreAwarded=remote.scoreAwarded;
   });
   state.game.scoreHistory=live.scoreHistory||[];
+  state.game.musicControl=live.musicControl||state.game.musicControl;
   state.game.finishedAt=live.finishedAt||null;
   state.game.finalRanking=live.finalRanking||null;
   renderScores();
