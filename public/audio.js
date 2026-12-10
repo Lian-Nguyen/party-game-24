@@ -5,7 +5,7 @@
  let ctx=null,musicBus=null,effectBus=null,musicTimer=null,step=0,duckTimer=null;
  const melody=[659.25,783.99,987.77,783.99,587.33,698.46,880,698.46,523.25,659.25,783.99,659.25,587.33,698.46,880,1046.5];
  function save(){try{localStorage.setItem(KEY,JSON.stringify(prefs))}catch{};paint();}
- function setup(){if(ctx)return;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;ctx=new AC();musicBus=ctx.createGain();effectBus=ctx.createGain();musicBus.gain.value=prefs.music;effectBus.gain.value=prefs.effects;musicBus.connect(ctx.destination);effectBus.connect(ctx.destination);}
+ function setup(){if(ctx)return;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;ctx=new AC({latencyHint:"interactive"});musicBus=ctx.createGain();effectBus=ctx.createGain();musicBus.gain.value=prefs.music;effectBus.gain.value=prefs.effects;musicBus.connect(ctx.destination);effectBus.connect(ctx.destination);}
  function tone(freq,start,duration,volume=.12,wave="sine",bus=effectBus){if(!ctx||!bus)return;const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=wave;osc.frequency.setValueAtTime(freq,start);gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,volume),start+.025);gain.gain.exponentialRampToValueAtTime(.0001,start+duration);osc.connect(gain);gain.connect(bus);osc.start(start);osc.stop(start+duration+.04);}
  function musicTick(){if(!ctx||!prefs.enabled)return;const now=ctx.currentTime,notes=[melody[step%melody.length],melody[(step+4)%melody.length]];tone(notes[0],now,.32,.10,"triangle",musicBus);if(step%2===0)tone(notes[1]/2,now,.38,.06,"sine",musicBus);if(step%4===0){const bass=[130.81,146.83,164.81,196][Math.floor(step/4)%4];tone(bass,now,.72,.07,"triangle",musicBus);}step++;}
  function startMusic(){setup();if(!ctx)return;ctx.resume?.();if(musicTimer)clearInterval(musicTimer);musicTick();musicTimer=setInterval(musicTick,360);}
@@ -15,8 +15,16 @@
  };
  function play(name){if(!prefs.enabled)return;setup();if(!ctx)return;ctx.resume?.();const list=patterns[name]||patterns.click,now=ctx.currentTime;list.forEach(([f,t],i)=>tone(f,now+t,.18,name==="click"?.045:.11,i%2?"triangle":"sine",effectBus));if(musicBus){musicBus.gain.cancelScheduledValues(now);musicBus.gain.setTargetAtTime(prefs.music*.28,now,.035);if(duckTimer)clearTimeout(duckTimer);duckTimer=setTimeout(()=>{if(ctx&&musicBus&&prefs.enabled)musicBus.gain.setTargetAtTime(prefs.music,ctx.currentTime,.18)},850);}}
  function paint(){const btn=document.querySelector("#audioToggle");if(btn)btn.textContent=prefs.enabled?"♫ Âm thanh: BẬT":"♫ Bật âm thanh";const m=document.querySelector("#musicVolume"),e=document.querySelector("#effectVolume");if(m)m.value=String(Math.round(prefs.music*100));if(e)e.value=String(Math.round(prefs.effects*100));document.querySelector("#audioControls")?.classList.toggle("audio-enabled",prefs.enabled);}
- async function enable(){prefs.enabled=true;setup();if(!ctx){prefs.enabled=false;paint();return;}try{await ctx.resume();if(ctx.state!=="running")throw new Error("AudioContext is not running");if(musicBus)musicBus.gain.setTargetAtTime(prefs.music,ctx.currentTime,.08);startMusic();play("start");save();}catch(err){prefs.enabled=false;stopMusic();paint();console.warn("PartyAudio could not start:",err);}}
+ async function enable(){prefs.enabled=true;setup();if(!ctx){prefs.enabled=false;paint();return;}try{
+  // iOS Safari must receive an audio start directly inside the user's tap gesture.
+  const unlock=ctx.createBufferSource();unlock.buffer=ctx.createBuffer(1,1,ctx.sampleRate);unlock.connect(ctx.destination);unlock.start(0);
+  tone(880,ctx.currentTime,.16,.12,"sine",effectBus);
+  const resumePromise=ctx.resume();await resumePromise;
+  if(ctx.state!=="running")throw new Error("AudioContext is not running");
+  if(musicBus)musicBus.gain.setTargetAtTime(prefs.music,ctx.currentTime,.08);
+  startMusic();play("start");save();
+ }catch(err){prefs.enabled=false;stopMusic();paint();console.warn("PartyAudio could not start:",err);}}
  function disable(){prefs.enabled=false;stopMusic();if(ctx&&musicBus)musicBus.gain.setTargetAtTime(0,ctx.currentTime,.08);save();}
- document.addEventListener("DOMContentLoaded",()=>{paint();document.querySelector("#audioToggle")?.addEventListener("click",()=>{if(prefs.enabled)disable();else void enable();});document.querySelector("#musicVolume")?.addEventListener("input",e=>{prefs.music=Number(e.target.value)/100;if(musicBus&&ctx)musicBus.gain.setTargetAtTime(prefs.enabled?prefs.music:0,ctx.currentTime,.05);save();});document.querySelector("#effectVolume")?.addEventListener("input",e=>{prefs.effects=Number(e.target.value)/100;if(effectBus)effectBus.gain.setTargetAtTime(prefs.effects,ctx.currentTime,.05);save();});});
+ document.addEventListener("DOMContentLoaded",()=>{prefs.enabled=false;paint();document.querySelector("#audioToggle")?.addEventListener("click",()=>{if(prefs.enabled)disable();else void enable();});document.querySelector("#musicVolume")?.addEventListener("input",e=>{prefs.music=Number(e.target.value)/100;if(musicBus&&ctx)musicBus.gain.setTargetAtTime(prefs.enabled?prefs.music:0,ctx.currentTime,.05);save();});document.querySelector("#effectVolume")?.addEventListener("input",e=>{prefs.effects=Number(e.target.value)/100;if(effectBus)effectBus.gain.setTargetAtTime(prefs.effects,ctx.currentTime,.05);save();});});
  window.PartyAudio={play,enable,disable,get enabled(){return prefs.enabled;}};
 })();
