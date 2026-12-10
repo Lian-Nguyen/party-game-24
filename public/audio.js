@@ -35,6 +35,9 @@
   if(!ctx)throw new Error("Trình duyệt không hỗ trợ Web Audio API.");
   // Gọi resume ngay trong thao tác chạm để đáp ứng chính sách autoplay của iOS.
   const resumePromise=ctx.resume();
+  // HTMLAudio.play() phải được gọi trực tiếp trong lượt chạm của người dùng trên iPhone.
+  prefs.enabled=true;
+  startFallbackMusic();
   const unlock=ctx.createBufferSource();
   unlock.buffer=ctx.createBuffer(1,1,ctx.sampleRate);
   unlock.connect(ctx.destination);
@@ -43,13 +46,12 @@
   if(ctx.state!=="running")throw new Error("AudioContext chưa chạy ("+ctx.state+"). Hãy chạm bật âm thanh lần nữa.");
   prefs.enabled=true;
   if(musicBus)musicBus.gain.setValueAtTime(0,ctx.currentTime);
-  startFallbackMusic();
   // Phát âm báo sau khi AudioContext đã chạy, tránh lịch âm thanh bị bỏ qua trên iOS.
   tone(880,ctx.currentTime+.03,.22,.18,"sine",effectBus);
   tone(1175,ctx.currentTime+.28,.28,.16,"sine",effectBus);
   status("Đã bật âm thanh · Nhạc nền HTML Audio · "+ctx.sampleRate+" Hz");
   save();
- }catch(err){prefs.enabled=false;stopMusic();paint();status("LỖI: "+(err&&err.message?err.message:String(err)));console.warn("PartyAudio could not start:",err);}}
+ }catch(err){prefs.enabled=false;stopMusic();if(fallbackMusic){fallbackMusic.pause();fallbackMusic.currentTime=0;}paint();status("LỖI: "+(err&&err.message?err.message:String(err)));console.warn("PartyAudio could not start:",err);}}
  function disable(){prefs.enabled=false;stopMusic();if(fallbackMusic){fallbackMusic.pause();fallbackMusic.currentTime=0;}if(ctx&&musicBus)musicBus.gain.setTargetAtTime(0,ctx.currentTime,.08);save();}
  document.addEventListener("DOMContentLoaded",()=>{prefs.enabled=false;paint();document.querySelector("#audioToggle")?.addEventListener("click",()=>{if(prefs.enabled)disable();else void enable();});document.querySelector("#musicVolume")?.addEventListener("input",e=>{prefs.music=Number(e.target.value)/100;if(musicBus&&ctx)musicBus.gain.setTargetAtTime(0,ctx.currentTime,.05);if(fallbackMusic)fallbackMusic.volume=prefs.enabled?prefs.music:0;save();});document.querySelector("#effectVolume")?.addEventListener("input",e=>{prefs.effects=Number(e.target.value)/100;if(effectBus)effectBus.gain.setTargetAtTime(prefs.effects,ctx.currentTime,.05);save();});});
  window.PartyAudio={play,enable,disable,get enabled(){return prefs.enabled;}};
