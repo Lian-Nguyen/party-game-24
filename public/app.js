@@ -175,6 +175,7 @@ async function pollLiveAdminState(){
    q.used=remote.used;q.questionVisible=remote.questionVisible;q.answerVisible=remote.answerVisible;q.scoreAwarded=remote.scoreAwarded;
   });
   state.game.scoreHistory=live.scoreHistory||[];
+  state.game.musicControl=live.musicControl||state.game.musicControl;
   state.game.finishedAt=live.finishedAt||null;
   state.game.finalRanking=live.finalRanking||null;
   renderScores();
