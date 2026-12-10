@@ -82,7 +82,7 @@ function render(d){
    $("#revealQuestion").innerHTML='<div class="inline-answer-label">ĐÁP ÁN</div>'+content(active.answer);
    $("#revealQuestion").classList.add("answer-stage");
   }else{
-   $("#revealQuestion").innerHTML=active.playMode==="missed"?'<div class="inline-answer-label">MẤT LƯỢT</div><div class="score-result-summary">Lượt này không cộng điểm và không trừ điểm.</div>':`<div class="inline-answer-label">KẾT QUẢ CỦA Ô NÀY</div><div class="score-result-summary">${subtract?"Đội do MC chọn sẽ bị trừ "+points+" điểm":`Đội được chọn sẽ được cộng ${points} điểm`}</div>`;
+   $("#revealQuestion").innerHTML=active.playMode==="missed"?'<div class="inline-answer-label">MẤT LƯỢT</div><div class="score-result-summary">Lượt này không cộng điểm và không trừ điểm.</div>':`<div class="inline-answer-label">KẾT QUẢ CỦA Ô NÀY</div><div class="score-result-summary">${rule.mode==="subtract-highest"?`Đội có điểm cao nhất sẽ bị trừ ${points} điểm. Nếu có nhiều đội bằng điểm cao nhất, tất cả đều bị trừ.`:rule.mode==="subtract-transfer"?`Đội bạn bị trừ ${points} điểm và cộng điểm vào đội bạn chỉ định.`:rule.mode==="subtract-only"?`Đội bạn đã bị trừ ${points} điểm.`:`Đội bạn được cộng ${points} điểm.`}</div>`;
    $("#revealQuestion").classList.add("answer-stage");
   }
   $("#revealAnswer").innerHTML=active.playMode==="missed"?'<div class="score-awarded">MC SẼ XÁC NHẬN MẤT LƯỢT · 0 ĐIỂM</div>':scoringControls(d,active);
