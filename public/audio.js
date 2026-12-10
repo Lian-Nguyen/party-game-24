@@ -17,20 +17,24 @@
  function status(message){const el=document.querySelector("#audioStatus");if(el)el.textContent=message;}
  function paint(){const btn=document.querySelector("#audioToggle");if(btn)btn.textContent=prefs.enabled?"♫ Âm thanh: BẬT":"♫ Bật âm thanh";if(ctx)status("Âm thanh: "+ctx.state+" · "+ctx.sampleRate+" Hz");const m=document.querySelector("#musicVolume"),e=document.querySelector("#effectVolume");if(m)m.value=String(Math.round(prefs.music*100));if(e)e.value=String(Math.round(prefs.effects*100));document.querySelector("#audioControls")?.classList.toggle("audio-enabled",prefs.enabled);}
  async function enable(){try{
-  prefs.enabled=true;
   setup();
-  if(!ctx)throw new Error("Web Audio API is not supported by this browser.");
-  // Resume is invoked synchronously during the user's tap for iOS Safari.
+  if(!ctx)throw new Error("Trình duyệt không hỗ trợ Web Audio API.");
+  // Gọi resume ngay trong thao tác chạm để đáp ứng chính sách autoplay của iOS.
   const resumePromise=ctx.resume();
   const unlock=ctx.createBufferSource();
   unlock.buffer=ctx.createBuffer(1,1,ctx.sampleRate);
   unlock.connect(ctx.destination);
   unlock.start(0);
-  tone(880,ctx.currentTime,.16,.12,"sine",effectBus);
   await resumePromise;
-  if(ctx.state!=="running")throw new Error("AudioContext is not running ("+ctx.state+")");status("Đã bật · AudioContext running · "+ctx.sampleRate+" Hz");
-  if(musicBus)musicBus.gain.setTargetAtTime(prefs.music,ctx.currentTime,.08);
-  startMusic();play("start");save();
+  if(ctx.state!=="running")throw new Error("AudioContext chưa chạy ("+ctx.state+"). Hãy chạm bật âm thanh lần nữa.");
+  prefs.enabled=true;
+  if(musicBus)musicBus.gain.setValueAtTime(prefs.music,ctx.currentTime);
+  // Phát âm báo sau khi AudioContext đã chạy, tránh lịch âm thanh bị bỏ qua trên iOS.
+  tone(880,ctx.currentTime+.03,.22,.18,"sine",effectBus);
+  tone(1175,ctx.currentTime+.28,.28,.16,"sine",effectBus);
+  startMusic();
+  status("Đã bật âm thanh · "+ctx.sampleRate+" Hz");
+  save();
  }catch(err){prefs.enabled=false;stopMusic();paint();status("LỖI: "+(err&&err.message?err.message:String(err)));console.warn("PartyAudio could not start:",err);}}
  function disable(){prefs.enabled=false;stopMusic();if(ctx&&musicBus)musicBus.gain.setTargetAtTime(0,ctx.currentTime,.08);save();}
  document.addEventListener("DOMContentLoaded",()=>{prefs.enabled=false;paint();document.querySelector("#audioToggle")?.addEventListener("click",()=>{if(prefs.enabled)disable();else void enable();});document.querySelector("#musicVolume")?.addEventListener("input",e=>{prefs.music=Number(e.target.value)/100;if(musicBus&&ctx)musicBus.gain.setTargetAtTime(prefs.enabled?prefs.music:0,ctx.currentTime,.05);save();});document.querySelector("#effectVolume")?.addEventListener("input",e=>{prefs.effects=Number(e.target.value)/100;if(effectBus)effectBus.gain.setTargetAtTime(prefs.effects,ctx.currentTime,.05);save();});});
