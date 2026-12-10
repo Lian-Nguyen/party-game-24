@@ -94,7 +94,7 @@ function defaultGame(name, mode = "classic") {
 }
 function playModeOf(q) {
   const hasContent = item => item?.type === "image" ? !!item.url : !!String(item?.text || "").trim();
-  return ["qa", "score"].includes(q.playMode) ? q.playMode : (hasContent(q.question) || hasContent(q.answer) ? "qa" : "score");
+  return ["qa", "score", "missed"].includes(q.playMode) ? q.playMode : (hasContent(q.question) || hasContent(q.answer) ? "qa" : "score");
 }
 function publicGame(game) {
   const d = structuredClone(game.data);
@@ -102,9 +102,9 @@ function publicGame(game) {
     const playMode = playModeOf(q);
     return {
     number: q.number, playMode,
-    question: playMode !== "score" && q.questionVisible ? q.question : null, used: q.used,
+    question: playMode === "qa" && q.questionVisible ? q.question : null, used: q.used,
     questionVisible: q.questionVisible, answerVisible: q.answerVisible,
-    answer: playMode !== "score" && q.answerVisible ? q.answer : null, scoreAwarded: !!q.scoreAwarded,
+    answer: playMode === "qa" && q.answerVisible ? q.answer : null, scoreAwarded: !!q.scoreAwarded,
     scoreRule: q.scoreRule || { mode: "add", target: "selected", points: 20 }
     };
   });
@@ -204,13 +204,12 @@ function validateGameData(d) {
     }
     const hasContent = item => item?.type === "image" ? !!item.url : !!String(item?.text || "").trim();
     const inferredMode = hasContent(q.question) || hasContent(q.answer) ? "qa" : "score";
-    q.playMode = ["qa", "score"].includes(q.playMode) ? q.playMode : inferredMode;
+    q.playMode = ["qa", "score", "missed"].includes(q.playMode) ? q.playMode : inferredMode;
     q.used = !!q.used; q.questionVisible = !!q.questionVisible; q.answerVisible = !!q.answerVisible; q.scoreAwarded = !!q.scoreAwarded;
     const rule = q.scoreRule || {};
-    const mode = rule.mode === "subtract" ? "subtract" : "add";
-    const targetTeam = Number.isInteger(Number(rule.targetTeam)) ? Math.max(0, Math.min(d.teams.length - 1, Number(rule.targetTeam))) : 0;
+    const mode = ["subtract-transfer", "subtract-only"].includes(rule.mode) ? rule.mode : (rule.mode === "subtract" ? "subtract-transfer" : "add");
     const points = Number.isInteger(Number(rule.points)) ? Math.max(1, Math.min(1000, Number(rule.points))) : 20;
-    q.scoreRule = { mode, target: mode === "subtract" ? "fixed" : "selected", targetTeam, points };
+    q.scoreRule = { mode, target: "selected", points };
   });
   d.name = clean(d.name, 100) || "Party Game 24";
   d.musicControl = normalizeMusicControl(d.musicControl);
@@ -486,28 +485,31 @@ app.post("/api/games/:id/award", adminOnly, async (req, res) => {
     if (!Number.isInteger(number) || number < 1 || number > 24) return fail(res, 400, "Ô không hợp lệ.");
     const q = d.questions[number - 1];
     if (d.activeQuestion !== number || !q.questionVisible) return fail(res, 409, "Ô này không còn được chọn.");
-    if (playModeOf(q) !== "score" && !q.answerVisible) return fail(res, 409, "MC cần hiển thị đáp án trước khi chấm điểm.");
+    if (playModeOf(q) === "missed") return fail(res, 409, "Ô này được cấu hình Mất lượt, không thể tính điểm.");
+    if (playModeOf(q) === "qa" && !q.answerVisible) return fail(res, 409, "MC cần hiển thị đáp án trước khi chấm điểm.");
     if (q.scoreAwarded || q.used) return fail(res, 409, "Ô này đã được tính điểm hoặc đã sử dụng.");
-    const rule = q.scoreRule || { mode: "add", target: "selected", targetTeam: 0, points: 20 };
-    const subtract = rule.mode === "subtract";
-    const team = subtract ? Number(rule.targetTeam ?? 0) : Number(req.body?.team);
-    if (!Number.isInteger(team) || team < 0 || team >= d.teams.length) return fail(res, 400, "Đội tính điểm không hợp lệ.");
+    const rule = q.scoreRule || { mode: "add", points: 20 };
+    const mode = ["subtract-transfer", "subtract-only"].includes(rule.mode) ? rule.mode : (rule.mode === "subtract" ? "subtract-transfer" : "add");
+    const team = Number(req.body?.team);
+    if (!Number.isInteger(team) || team < 0 || team >= d.teams.length) return fail(res, 400, "Vui lòng chọn đội chịu tác động điểm.");
     const points = Math.max(1, Math.min(1000, Number(rule.points) || 20));
-    const delta = subtract ? -points : points;
+    const delta = mode === "add" ? points : -points;
     let recipientTeam = null;
-    if (subtract) {
+    if (mode === "subtract-transfer") {
       recipientTeam = Number(req.body?.recipientTeam);
       if (!Number.isInteger(recipientTeam) || recipientTeam < 0 || recipientTeam >= d.teams.length || recipientTeam === team)
         return fail(res, 400, "Vui lòng chọn một đội khác để nhận số điểm bị trừ.");
       d.teams[team].score -= points;
       d.teams[recipientTeam].score += points;
-    } else d.teams[team].score += points;
+    } else d.teams[team].score += delta;
     q.scoreAwarded = true; q.used = true;
     d.scoreHistory = [...(d.scoreHistory || []), {
       id: crypto.randomUUID(), team, teamName: d.teams[team].name, delta,
-      ...(subtract ? { transferTeam: recipientTeam, transferTeamName: d.teams[recipientTeam].name, transferDelta: points } : {}),
+      ...(mode === "subtract-transfer" ? { transferTeam: recipientTeam, transferTeamName: d.teams[recipientTeam].name, transferDelta: points } : {}),
       questionNumber: number, questionPlayMode: playModeOf(q),
-      reason: subtract ? `MC xác nhận: ${d.teams[team].name} bị trừ ${points} điểm, chuyển cho ${d.teams[recipientTeam].name} · ô ${number}` : `MC xác nhận: Đội ${d.teams[team].name} được cộng ${points} điểm · ô ${number}`,
+      reason: mode === "add" ? `MC xác nhận: ${d.teams[team].name} được cộng ${points} điểm · ô ${number}` :
+        mode === "subtract-transfer" ? `MC xác nhận: ${d.teams[team].name} bị trừ ${points} điểm, chuyển cho ${d.teams[recipientTeam].name} · ô ${number}` :
+        `MC xác nhận: ${d.teams[team].name} bị trừ ${points} điểm · ô ${number}`,
       actor: "MC/Admin", at: new Date().toISOString()
     }].slice(-500);
     q.questionVisible = false; q.answerVisible = false; d.activeQuestion = null;
