@@ -444,6 +444,7 @@ app.post("/api/games/:id/control", adminOnly, async (req, res) => {
     else if (action === "show-answer") { d.activeQuestion = number; q.questionVisible = true; q.answerVisible = true; }
     else if (action === "mark-used") { q.used = !q.used; }
     else if (action === "mark-wrong" || action === "mark-missed-turn") {
+      if (action === "mark-missed-turn" && playModeOf(q) !== "missed") return fail(res, 409, "Ô này không được cấu hình là Mất lượt.");
       if (d.activeQuestion !== number || !q.questionVisible) return fail(res, 409, "Ô này không còn được chọn.");
       if (q.used || q.scoreAwarded) return fail(res, 409, "Ô này đã được xử lý.");
       q.used = true; q.scoreAwarded = true;
