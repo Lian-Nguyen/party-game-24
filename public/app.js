@@ -150,6 +150,7 @@ function renderScores(){
    }
  }else { state.hopeStarTeam=null; state.hopeStarQuestion=null; $("#activeAward").innerHTML='<p class="muted tiny">Chưa có ô nào đang chờ MC xác nhận tính điểm.</p>'; }
  $("#scoreControls").innerHTML=d.teams.map((t,i)=>`<div class="score-team"><strong>${esc(t.name)} ${t.hopeStarUsed?"· ⭐ Đã dùng":"· ☆ Còn ngôi sao"}</strong><div class="score">${t.score}</div><div class="actions"><button class="btn" data-score="${i}" data-delta="20">+20</button><button class="btn" data-score="${i}" data-delta="-10">−10</button><button class="btn" data-score="${i}" data-delta="10">+10</button></div></div>`).join("");
+ document.querySelectorAll("[data-star-toggle]").forEach(b=>b.onclick=()=>{const team=Number(b.dataset.starToggle);state.hopeStarTeam=state.hopeStarTeam===team?null:team;renderScores();});
  document.querySelectorAll("[data-award]").forEach(b=>b.onclick=async()=>{
    const number=Number(b.dataset.number),team=Number(b.dataset.award),base=Math.max(1,Number(active.scoreRule?.points)||20),useHopeStar=state.hopeStarTeam===team,points=base*(useHopeStar?2:1);
    if(!confirm(`${useHopeStar?"⭐ DÙNG NGÔI SAO HY VỌNG · ":""}Cộng ${points} điểm cho ${d.teams[team].name} tại ô ${number}?`))return;
