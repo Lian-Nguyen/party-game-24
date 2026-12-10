@@ -543,5 +543,3 @@
 .audio-controls input{width:100%;accent-color:#54d6d0}
 @media(max-width:600px){.audio-controls{right:8px;bottom:8px;width:174px;padding:8px 9px;gap:5px}.audio-controls label{grid-template-columns:57px 1fr;font-size:10px}}
 
-/* Audio diagnostics */
-.audio-controls #audioStatus{margin:0;padding:6px 7px;border-radius:7px;background:rgba(255,255,255,.06);color:#c9d8ef;font-size:10px;line-height:1.4;overflow-wrap:anywhere}.audio-controls #audioTest{background:#26344d;border-color:rgba(255,200,87,.45)}
