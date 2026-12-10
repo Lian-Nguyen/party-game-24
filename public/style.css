@@ -544,10 +544,3 @@
 @media(max-width:600px){.audio-controls{right:8px;bottom:8px;width:174px;padding:8px 9px;gap:5px}.audio-controls label{grid-template-columns:57px 1fr;font-size:10px}}
 
 
-
-/* Official YouTube player for Game 1 only */
-.game1-music{position:fixed;left:14px;bottom:14px;z-index:10900;width:200px;padding:8px;border:1px solid rgba(84,214,208,.32);border-radius:14px;background:rgba(9,16,31,.95);box-shadow:0 8px 28px #0007;backdrop-filter:blur(10px)}
-.game1-music[hidden]{display:none!important}
-.game1-music-heading{font-size:10px;font-weight:900;letter-spacing:1.2px;color:#9cebe4;margin:0 0 7px 2px}
-.game1-music iframe{display:block;width:184px;height:184px;border:0;border-radius:8px;background:#000}
-@media(max-width:600px){.game1-music{left:8px;bottom:8px;width:200px;padding:7px}.game1-music iframe{width:184px;height:184px}}
