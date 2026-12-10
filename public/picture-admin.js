@@ -38,6 +38,7 @@ function mediaDisplay(item){
 }
 function render(){
  $("#gameName").textContent=game.name;
+ $("#gameNameInput").value=game.name||"Đoán hình bí ẩn";
  const tileCount=game.pictureTileCount||15;$("#tileCount").value=String(tileCount);$("#secretPicturePoints").value=String(game.secretPicturePoints||50);
  $("#teamSetup").innerHTML=game.teams.map((t,i)=>{const p=game.pictureTeams[i]||{};return '<article class="picture-team-config"><div class="picture-team-head"><h3>ĐỘI '+(i+1)+'</h3><span class="muted tiny">'+tileCount+' ô ảnh</span></div><label>Tên đội<input data-name="'+i+'" value="'+esc(t.name)+'" maxlength="40"></label><label>Thời gian (giây)<input data-duration="'+i+'" type="number" min="15" max="3600" value="'+(p.durationSeconds||60)+'"></label><label>Ảnh bí mật<input data-image="'+i+'" type="file" accept="image/png,image/jpeg,image/webp"></label><div class="picture-question-config"><h4>Câu hỏi cho '+tileCount+' ô</h4><div class="picture-question-list">'+Array.from({length:tileCount},(_,n)=>{const tile=p.tiles?.[n]||{};return '<article class="picture-question-card"><b>Ô '+(n+1)+'</b><label>Điểm khi trả lời đúng<input data-points="' +i+ '" data-tile="' +n+ '" type="number" min="1" max="1000" step="1" value="' +(Number(tile.points)||10)+ '" ></label>'+mediaField(i,n,"question",tile.question)+'</article>';}).join('')+'</div></div>'+'</article>';}).join("");
  $("#addTeam").disabled=game.teams.length>=8;
@@ -65,6 +66,7 @@ $("#saveSetup").onclick=async()=>{
  if(savingSetup)return;
  const button=$("#saveSetup");savingSetup=true;button.disabled=true;toast("Đang lưu câu hỏi và thiết lập...");
  try{
+  game.name=$("#gameNameInput").value.trim()||"Đoán hình bí ẩn";
   const secretPoints=Number($("#secretPicturePoints").value);if(!Number.isInteger(secretPoints)||secretPoints<1||secretPoints>10000)throw Error("Điểm thưởng ảnh bí mật phải từ 1 đến 10000.");game.secretPicturePoints=secretPoints;
   for(let i=0;i<game.teams.length;i++){
    game.teams[i].name=$('[data-name="'+i+'"]').value.trim()||("Đội "+(i+1));
