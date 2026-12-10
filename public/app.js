@@ -1,5 +1,5 @@
 const $ = s => document.querySelector(s);
-const state = { game: null, gameId: null, selected: null, editorTypes: {question:"text",answer:"text"}, pendingFiles: {}, previews: {} };
+const state = { game: null, gameId: null, selected: null, editorTypes: {question:"text",answer:"text"}, pendingFiles: {}, previews: {}, hopeStarTeam: null, hopeStarQuestion: null };
 const toast = (msg, bad=false) => { const el=$("#toast"); el.textContent=msg; el.style.background=bad?"#4a202d":"#183c3b"; el.classList.add("show"); setTimeout(()=>el.classList.remove("show"),3000); };
 async function api(url, options={}) {
   const res=await fetch(url,{credentials:"same-origin",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});
@@ -135,40 +135,43 @@ function renderScores(){
    const rule=active.scoreRule||{mode:"add",points:20};
    const mode=rule.mode==="subtract-only"?"subtract-only":(rule.mode==="subtract"||rule.mode==="subtract-transfer"?"subtract-transfer":"add");
    const points=Math.max(1,Number(rule.points)||20);
+   if(state.hopeStarQuestion!==active.number){state.hopeStarQuestion=active.number;state.hopeStarTeam=null;}
+   if(state.hopeStarTeam!==null && (d.teams[state.hopeStarTeam]?.hopeStarUsed || !d.teams[state.hopeStarTeam])) state.hopeStarTeam=null;
+   const starControls=`<div class="active-team-awards hope-star-controls">${d.teams.map((t,i)=>`<button type="button" class="btn ${state.hopeStarTeam===i?"primary":"ghost"}" data-star-toggle="${i}" ${t.hopeStarUsed?"disabled":""}>${t.hopeStarUsed?"⭐ Đã dùng":state.hopeStarTeam===i?"⭐ Đang bật · "+esc(t.name):"☆ Ngôi sao · "+esc(t.name)}</button>`).join("")}</div><p class="muted tiny">MC chọn đội kích hoạt ngôi sao trước khi xác nhận điểm. Đúng: x2 điểm · Sai: x2 điểm bị trừ.</p>`;
    const ready=active.playMode!=="qa"||active.answerVisible;
    if(active.playMode==="missed"){
      $("#activeAward").innerHTML=`<div class="active-award-card"><strong>Ô ${active.number} · LOẠI NỘI DUNG: MẤT LƯỢT</strong><p>Không cộng điểm và không trừ điểm cho bất kỳ đội nào.</p><button class="btn danger" data-missed="${active.number}">Xác nhận mất lượt · khóa ô</button></div>`;
    }else{
      let controls="";
-     if(ready&&mode==="add") controls=`<div class="active-team-awards">${d.teams.map((t,i)=>`<button class="btn primary" data-award="${i}" data-number="${active.number}">Cộng ${points} · ${esc(t.name)}</button>`).join("")}</div>`;
-     else if(ready&&mode==="subtract-transfer") controls=`<div class="penalty-pick"><p><strong>Chọn đội bị trừ ${points} điểm:</strong></p><div class="active-team-awards">${d.teams.map((t,i)=>`<button class="btn danger" data-penalty="${i}" data-number="${active.number}">Trừ đội ${esc(t.name)}</button>`).join("")}</div></div>`;
-     else if(ready&&mode==="subtract-only") controls=`<div class="penalty-pick"><p><strong>Chọn đội bị trừ ${points} điểm:</strong></p><div class="active-team-awards">${d.teams.map((t,i)=>`<button class="btn danger" data-deduct="${i}" data-number="${active.number}">Trừ đội ${esc(t.name)}</button>`).join("")}</div></div>`;
+     if(ready&&mode==="add") controls=`${starControls}<div class="active-team-awards">${d.teams.map((t,i)=>{const value=points*(state.hopeStarTeam===i?2:1);return `<button class="btn primary" data-award="${i}" data-number="${active.number}">${state.hopeStarTeam===i?"⭐ ":""}Cộng ${value} · ${esc(t.name)}</button>`;}).join("")}</div>`;
+     else if(ready&&mode==="subtract-transfer") controls=`${starControls}<div class="penalty-pick"><p><strong>Chọn đội bị trừ điểm:</strong></p><div class="active-team-awards">${d.teams.map((t,i)=>`<button class="btn danger" data-penalty="${i}" data-number="${active.number}">${state.hopeStarTeam===i?"⭐ Trừ "+(points*2):"Trừ "+points} · ${esc(t.name)}</button>`).join("")}</div></div>`;
+     else if(ready&&mode==="subtract-only") controls=`${starControls}<div class="penalty-pick"><p><strong>Chọn đội bị trừ điểm:</strong></p><div class="active-team-awards">${d.teams.map((t,i)=>`<button class="btn danger" data-deduct="${i}" data-number="${active.number}">${state.hopeStarTeam===i?"⭐ Trừ "+(points*2):"Trừ "+points} · ${esc(t.name)}</button>`).join("")}</div></div>`;
      $("#activeAward").innerHTML=`<div class="active-award-card"><div><strong>Ô ĐANG CHỜ MC CHẤM ĐIỂM · Ô ${active.number}</strong><p>${active.playMode==="score"?"Ô chỉ tính điểm":(active.answerVisible?"Đáp án đã hiển thị":"Chờ MC hiển thị đáp án")} · ${mode==="add"?`Cộng ${points} điểm cho đội được chọn`:mode==="subtract-transfer"?`Trừ ${points} điểm đội MC chọn và chuyển sang đội khác`:`Chỉ trừ ${points} điểm đội MC chọn`}</p></div>${ready?controls:'<span class="muted tiny">Chưa thể chấm điểm · MC cần hiển thị đáp án trước</span>'}</div>`;
    }
  }else $("#activeAward").innerHTML='<p class="muted tiny">Chưa có ô nào đang chờ MC xác nhận tính điểm.</p>';
- $("#scoreControls").innerHTML=d.teams.map((t,i)=>`<div class="score-team"><strong>${esc(t.name)}</strong><div class="score">${t.score}</div><div class="actions"><button class="btn" data-score="${i}" data-delta="20">+20</button><button class="btn" data-score="${i}" data-delta="-10">−10</button><button class="btn" data-score="${i}" data-delta="10">+10</button></div></div>`).join("");
+ $("#scoreControls").innerHTML=d.teams.map((t,i)=>`<div class="score-team"><strong>${esc(t.name)} ${t.hopeStarUsed?"· ⭐ Đã dùng":"· ☆ Còn ngôi sao"}</strong><div class="score">${t.score}</div><div class="actions"><button class="btn" data-score="${i}" data-delta="20">+20</button><button class="btn" data-score="${i}" data-delta="-10">−10</button><button class="btn" data-score="${i}" data-delta="10">+10</button></div></div>`).join("");
  document.querySelectorAll("[data-award]").forEach(b=>b.onclick=async()=>{
-   const number=Number(b.dataset.number),team=Number(b.dataset.award),points=Math.max(1,Number(active.scoreRule?.points)||20);
-   if(!confirm(`Cộng ${points} điểm cho ${d.teams[team].name} tại ô ${number}?`))return;
-   b.disabled=true;try{await post(`/api/games/${state.gameId}/award`,{number,team});await refreshGame();toast("Đã cộng điểm.");}catch(e){toast(e.message,true);await refreshGame();}
+   const number=Number(b.dataset.number),team=Number(b.dataset.award),base=Math.max(1,Number(active.scoreRule?.points)||20),useHopeStar=state.hopeStarTeam===team,points=base*(useHopeStar?2:1);
+   if(!confirm(`${useHopeStar?"⭐ DÙNG NGÔI SAO HY VỌNG · ":""}Cộng ${points} điểm cho ${d.teams[team].name} tại ô ${number}?`))return;
+   b.disabled=true;try{await post(`/api/games/${state.gameId}/award`,{number,team,useHopeStar});state.hopeStarTeam=null;await refreshGame();toast("Đã cộng điểm.");}catch(e){toast(e.message,true);await refreshGame();}
  });
  document.querySelectorAll("[data-penalty]").forEach(b=>b.onclick=()=>{
-   const team=Number(b.dataset.penalty),number=Number(b.dataset.number);
+   const team=Number(b.dataset.penalty),number=Number(b.dataset.number),base=Math.max(1,Number(active.scoreRule?.points)||20),useHopeStar=state.hopeStarTeam===team,points=base*(useHopeStar?2:1);
    const wrap=b.closest(".active-award-card");
    const options=d.teams.map((t,i)=>i!==team?`<option value="${i}">${esc(t.name)}</option>`:"").join("");
-   wrap.querySelector(".penalty-pick").innerHTML=`<p><strong>${esc(d.teams[team].name)} bị trừ ${Math.max(1,Number(active.scoreRule?.points)||20)} điểm. Chọn đội nhận:</strong></p><select id="recipientTeamSelect">${options}</select><button class="btn primary" id="confirmTransfer" type="button">Xác nhận chuyển điểm</button>`;
+   wrap.querySelector(".penalty-pick").innerHTML=`<p><strong>${esc(d.teams[team].name)} bị trừ ${points} điểm. Chọn đội nhận:</strong></p><select id="recipientTeamSelect">${options}</select><button class="btn primary" id="confirmTransfer" type="button">Xác nhận chuyển điểm</button>`;
    wrap.querySelector("#confirmTransfer").onclick=async()=>{
-     const recipientTeam=Number(wrap.querySelector("#recipientTeamSelect").value),points=Math.max(1,Number(active.scoreRule?.points)||20);
-     if(!confirm(`Chuyển ${points} điểm từ ${d.teams[team].name} sang ${d.teams[recipientTeam].name}?`))return;
+     const recipientTeam=Number(wrap.querySelector("#recipientTeamSelect").value);
+     if(!confirm(`${useHopeStar?"⭐ DÙNG NGÔI SAO HY VỌNG · ":""}Chuyển ${points} điểm từ ${d.teams[team].name} sang ${d.teams[recipientTeam].name}?`))return;
      wrap.querySelector("#confirmTransfer").disabled=true;
-     try{await post(`/api/games/${state.gameId}/award`,{number,team,recipientTeam});await refreshGame();toast("Đã chuyển điểm giữa hai đội.");}
+     try{await post(`/api/games/${state.gameId}/award`,{number,team,recipientTeam,useHopeStar});state.hopeStarTeam=null;await refreshGame();toast("Đã chuyển điểm giữa hai đội.");}
      catch(e){toast(e.message,true);await refreshGame();}
    };
  });
  document.querySelectorAll("[data-deduct]").forEach(b=>b.onclick=async()=>{
-   const number=Number(b.dataset.number),team=Number(b.dataset.deduct),points=Math.max(1,Number(active.scoreRule?.points)||20);
-   if(!confirm(`Trừ ${points} điểm của ${d.teams[team].name} tại ô ${number}? Không đội nào nhận số điểm này.`))return;
-   b.disabled=true;try{await post(`/api/games/${state.gameId}/award`,{number,team});await refreshGame();toast("Đã trừ điểm đội được chọn.");}catch(e){toast(e.message,true);await refreshGame();}
+   const number=Number(b.dataset.number),team=Number(b.dataset.deduct),base=Math.max(1,Number(active.scoreRule?.points)||20),useHopeStar=state.hopeStarTeam===team,points=base*(useHopeStar?2:1);
+   if(!confirm(`${useHopeStar?"⭐ DÙNG NGÔI SAO HY VỌNG · ":""}Trừ ${points} điểm của ${d.teams[team].name} tại ô ${number}? Không đội nào nhận số điểm này.`))return;
+   b.disabled=true;try{await post(`/api/games/${state.gameId}/award`,{number,team,useHopeStar});state.hopeStarTeam=null;await refreshGame();toast("Đã trừ điểm đội được chọn.");}catch(e){toast(e.message,true);await refreshGame();}
  });
  document.querySelectorAll("[data-missed]").forEach(b=>b.onclick=async()=>{
    const number=Number(b.dataset.missed);
