@@ -68,7 +68,7 @@ function editTile(n){
   $("#playMode").value=q.playMode||((hasContent(q.question)||hasContent(q.answer))?"qa":"score");
   $(".qa-grid").classList.toggle("hidden",$("#playMode").value!=="qa");
   const rule=q.scoreRule||{mode:"add",points:20};
-  $("#scoreRule").value=rule.mode==="subtract-only"?"subtract-only":(rule.mode==="subtract"||rule.mode==="subtract-transfer"?"subtract-transfer":"add");
+  $("#scoreRule").value=rule.mode==="subtract-highest"?"subtract-highest":rule.mode==="subtract-only"?"subtract-only":(rule.mode==="subtract"||rule.mode==="subtract-transfer"?"subtract-transfer":"add");
   $("#scorePoints").value=rule.points||20;
   $("#scoreRule").disabled=$("#playMode").value==="missed";
   $("#scorePoints").disabled=$("#playMode").value==="missed";
@@ -142,7 +142,7 @@ function renderScores(){
  const activeReady=!!(active&&active.questionVisible&&!active.scoreAwarded);
  if(activeReady){
    const rule=active.scoreRule||{mode:"add",points:20};
-   const mode=rule.mode==="subtract-only"?"subtract-only":(rule.mode==="subtract"||rule.mode==="subtract-transfer"?"subtract-transfer":"add");
+   const mode=rule.mode==="subtract-highest"?"subtract-highest":rule.mode==="subtract-only"?"subtract-only":(rule.mode==="subtract"||rule.mode==="subtract-transfer"?"subtract-transfer":"add");
    const points=Math.max(1,Number(rule.points)||20);
    if(state.hopeStarQuestion!==active.number){state.hopeStarQuestion=active.number;state.hopeStarTeam=null;}
    if(state.hopeStarTeam!==null && (d.teams[state.hopeStarTeam]?.hopeStarUsed || !d.teams[state.hopeStarTeam])) state.hopeStarTeam=null;
@@ -153,9 +153,10 @@ function renderScores(){
    }else{
      let controls="";
      if(ready&&mode==="add") controls=`${starControls}<div class="active-team-awards">${d.teams.map((t,i)=>{const value=points*(state.hopeStarTeam===i?2:1);return `<button class="btn primary" data-award="${i}" data-number="${active.number}">${state.hopeStarTeam===i?"⭐ ":""}Cộng ${value} · ${esc(t.name)}</button>`;}).join("")}</div>`;
-     else if(ready&&mode==="subtract-transfer") controls=`${starControls}<div class="penalty-pick"><p><strong>Trừ điểm đội cao nhất:</strong></p><div class="active-team-awards">${d.teams.map((t,i)=>`<button class="btn danger" data-penalty="${i}" data-number="${active.number}">${state.hopeStarTeam===i?"⭐ Trừ "+(points*2):"Trừ "+points} · ${esc(t.name)}</button>`).join("")}</div></div>`;
-     else if(ready&&mode==="subtract-only") controls=`${starControls}<div class="penalty-pick"><p><strong>Chọn đội bị trừ điểm:</strong></p><div class="active-team-awards">${d.teams.map((t,i)=>`<button class="btn danger" data-deduct="${i}" data-number="${active.number}">${state.hopeStarTeam===i?"⭐ Trừ "+(points*2):"Trừ "+points} · ${esc(t.name)}</button>`).join("")}</div></div>`;
-     $("#activeAward").innerHTML=`<div class="active-award-card"><div><strong>Ô ĐANG CHỜ MC CHẤM ĐIỂM · Ô ${active.number}</strong><p>${active.playMode==="score"?"Ô chỉ tính điểm":(active.answerVisible?"Đáp án đã hiển thị":"Chờ MC hiển thị đáp án")} · ${mode==="add"?`Cộng ${points} điểm cho đội được chọn (có thể x2 bằng Ngôi sao)`:mode==="subtract-transfer"?`Trừ điểm đội cao nhất và cộng điểm vào đội bạn chỉ định (có thể x2 bằng Ngôi sao)`:`Chỉ trừ điểm đội MC chọn (có thể x2 bằng Ngôi sao)`}</p></div>${ready?controls:'<span class="muted tiny">Chưa thể chấm điểm · MC cần hiển thị đáp án trước</span>'}</div>`;
+     else if(ready&&mode==="subtract-highest") controls=`${starControls}<div class="penalty-pick"><p><strong>Đội có điểm cao nhất sẽ bị trừ ${points} điểm. Nếu bằng điểm cao nhất, tất cả các đội đó đều bị trừ.</strong></p><button class="btn danger" data-highest-penalty="${active.number}">Xác nhận trừ đội điểm cao nhất</button></div>`;
+     else if(ready&&mode==="subtract-transfer") controls=`${starControls}<div class="penalty-pick"><p><strong>Chọn đội bị trừ điểm và đội nhận điểm:</strong></p><div class="active-team-awards">${d.teams.map((t,i)=>`<button class="btn danger" data-penalty="${i}" data-number="${active.number}">${state.hopeStarTeam===i?"⭐ Trừ "+(points*2):"Trừ "+points} · ${esc(t.name)}`).join("")}</div></div>`;
+     else if(ready&&mode==="subtract-only") controls=`${starControls}<div class="penalty-pick"><p><strong>Chọn đội bị trừ điểm:</strong></p><div class="active-team-awards">${d.teams.map((t,i)=>`<button class="btn danger" data-deduct="${i}" data-number="${active.number}">${state.hopeStarTeam===i?"⭐ Trừ "+(points*2):"Trừ "+points} · ${esc(t.name)}`).join("")}</div></div>`;
+     $("#activeAward").innerHTML=`<div class="active-award-card"><div><strong>Ô ĐANG CHỜ MC CHẤM ĐIỂM · Ô ${active.number}</strong><p>${active.playMode==="score"?"Ô chỉ tính điểm":(active.answerVisible?"Đáp án đã hiển thị":"Chờ MC hiển thị đáp án")} · ${mode==="add"?`Cộng ${points} điểm cho đội được chọn (có thể x2 bằng Ngôi sao)`:mode==="subtract-highest"?`Tự động trừ điểm đội cao nhất; nếu bằng điểm, trừ tất cả (có thể x2 bằng Ngôi sao)`:mode==="subtract-transfer"?`Đội được chọn sẽ bị trừ điểm và chuyển cho đội nhận (có thể x2 bằng Ngôi sao)`:`Đội được chọn sẽ bị trừ điểm (có thể x2 bằng Ngôi sao)`}</p></div>${ready?controls:'<span class="muted tiny">Chưa thể chấm điểm · MC cần hiển thị đáp án trước</span>'}</div>`;
    }
  }else { state.hopeStarTeam=null; state.hopeStarQuestion=null; $("#activeAward").innerHTML='<p class="muted tiny">Chưa có ô nào đang chờ MC xác nhận tính điểm.</p>'; }
  $("#scoreControls").innerHTML=d.teams.map((t,i)=>`<div class="score-team"><strong>${esc(t.name)} ${t.hopeStarUsed?"· ⭐ Đã dùng":"· ☆ Còn ngôi sao"}</strong><div class="score">${t.score}</div><div class="actions"><button class="btn" data-score="${i}" data-delta="20">+20</button><button class="btn" data-score="${i}" data-delta="-10">−10</button><button class="btn" data-score="${i}" data-delta="10">+10</button></div></div>`).join("");
@@ -164,6 +165,16 @@ function renderScores(){
    const number=Number(b.dataset.number),team=Number(b.dataset.award),base=Math.max(1,Number(active.scoreRule?.points)||20),useHopeStar=state.hopeStarTeam===team,points=base*(useHopeStar?2:1);
    if(!confirm(`${useHopeStar?"⭐ DÙNG NGÔI SAO HY VỌNG · ":""}Cộng ${points} điểm cho ${d.teams[team].name} tại ô ${number}?`))return;
    b.disabled=true;try{await post(`/api/games/${state.gameId}/award`,{number,team,useHopeStar});state.hopeStarTeam=null;await refreshGame();toast("Đã cộng điểm.");}catch(e){toast(e.message,true);await refreshGame();}
+ });
+ document.querySelectorAll("[data-highest-penalty]").forEach(b=>b.onclick=async()=>{
+   const number=Number(b.dataset.highestPenalty),highest=Math.max(...d.teams.map(t=>Number(t.score)||0));
+   const top=d.teams.map((t,i)=>({t,i})).filter(x=>(Number(x.t.score)||0)===highest);
+   const base=Math.max(1,Number(active.scoreRule?.points)||20),starIndex=state.hopeStarTeam;
+   const targets=top.map(x=>`${x.t.name}: ${base*(starIndex===x.i?2:1)} điểm`).join("\n");
+   if(!confirm(`Trừ điểm các đội đang có điểm cao nhất?\n\n${targets}`))return;
+   b.disabled=true;
+   try{await post(`/api/games/${state.gameId}/award`,{number,team:starIndex,useHopeStar:starIndex!==null});state.hopeStarTeam=null;await refreshGame();toast("Đã trừ điểm đội có điểm cao nhất.");}
+   catch(e){toast(e.message,true);await refreshGame();}
  });
  document.querySelectorAll("[data-penalty]").forEach(b=>b.onclick=()=>{
    const team=Number(b.dataset.penalty),number=Number(b.dataset.number),base=Math.max(1,Number(active.scoreRule?.points)||20),useHopeStar=state.hopeStarTeam===team,points=base*(useHopeStar?2:1);
