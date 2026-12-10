@@ -207,7 +207,7 @@ function validateGameData(d) {
     q.playMode = ["qa", "score", "missed"].includes(q.playMode) ? q.playMode : inferredMode;
     q.used = !!q.used; q.questionVisible = !!q.questionVisible; q.answerVisible = !!q.answerVisible; q.scoreAwarded = !!q.scoreAwarded;
     const rule = q.scoreRule || {};
-    const mode = ["subtract-transfer", "subtract-only"].includes(rule.mode) ? rule.mode : (rule.mode === "subtract" ? "subtract-transfer" : "add");
+    const mode = ["subtract-highest", "subtract-transfer", "subtract-only"].includes(rule.mode) ? rule.mode : (rule.mode === "subtract" ? "subtract-transfer" : "add");
     const points = Number.isInteger(Number(rule.points)) ? Math.max(1, Math.min(1000, Number(rule.points))) : 20;
     q.scoreRule = { mode, target: "selected", points };
   });
@@ -490,32 +490,46 @@ app.post("/api/games/:id/award", adminOnly, async (req, res) => {
     if (playModeOf(q) === "qa" && !q.answerVisible) return fail(res, 409, "MC cần hiển thị đáp án trước khi chấm điểm.");
     if (q.scoreAwarded || q.used) return fail(res, 409, "Ô này đã được tính điểm hoặc đã sử dụng.");
     const rule = q.scoreRule || { mode: "add", points: 20 };
-    const mode = ["subtract-transfer", "subtract-only"].includes(rule.mode) ? rule.mode : (rule.mode === "subtract" ? "subtract-transfer" : "add");
-    const team = Number(req.body?.team);
-    if (!Number.isInteger(team) || team < 0 || team >= d.teams.length) return fail(res, 400, "Vui lòng chọn đội chịu tác động điểm.");
+    const mode = ["subtract-highest", "subtract-transfer", "subtract-only"].includes(rule.mode) ? rule.mode : (rule.mode === "subtract" ? "subtract-transfer" : "add");
     const basePoints = Math.max(1, Math.min(1000, Number(rule.points) || 20));
     const useHopeStar = req.body?.useHopeStar === true;
-    if (useHopeStar && d.teams[team].hopeStarUsed) return fail(res, 409, "Đội này đã sử dụng Ngôi sao hy vọng trong ván này.");
-    const points = Math.min(2000, basePoints * (useHopeStar ? 2 : 1));
-    const delta = mode === "add" ? points : -points;
-    let recipientTeam = null;
-    if (mode === "subtract-transfer") {
-      recipientTeam = Number(req.body?.recipientTeam);
-      if (!Number.isInteger(recipientTeam) || recipientTeam < 0 || recipientTeam >= d.teams.length || recipientTeam === team)
-        return fail(res, 400, "Vui lòng chọn một đội khác để nhận số điểm bị trừ.");
-      d.teams[team].score -= points;
-      d.teams[recipientTeam].score += points;
-    } else d.teams[team].score += delta;
-    if (useHopeStar) d.teams[team].hopeStarUsed = true;
+    let team = Number(req.body?.team), recipientTeam = null, delta = 0, points = basePoints, deductions = [];
+    if (mode === "subtract-highest") {
+      const highest = Math.max(...d.teams.map(t => Number(t.score) || 0));
+      const topTeams = d.teams.map((t, i) => ({ t, i })).filter(x => (Number(x.t.score) || 0) === highest);
+      if (!topTeams.length) return fail(res, 409, "Không xác định được đội có điểm cao nhất.");
+      if (useHopeStar && Number.isInteger(team) && team >= 0 && team < d.teams.length && d.teams[team].hopeStarUsed)
+        return fail(res, 409, "Đội này đã sử dụng Ngôi sao hy vọng trong ván này.");
+      deductions = topTeams.map(({ t, i }) => {
+        const star = useHopeStar && team === i, amount = Math.min(2000, basePoints * (star ? 2 : 1));
+        t.score -= amount; if (star) t.hopeStarUsed = true;
+        return { team: i, teamName: t.name, delta: -amount, ...(star ? { usedHopeStar: true } : {}) };
+      });
+      team = deductions[0].team; delta = deductions[0].delta; points = Math.abs(delta);
+    } else {
+      if (!Number.isInteger(team) || team < 0 || team >= d.teams.length) return fail(res, 400, "Vui lòng chọn đội chịu tác động điểm.");
+      if (useHopeStar && d.teams[team].hopeStarUsed) return fail(res, 409, "Đội này đã sử dụng Ngôi sao hy vọng trong ván này.");
+      points = Math.min(2000, basePoints * (useHopeStar ? 2 : 1)); delta = mode === "add" ? points : -points;
+      if (mode === "subtract-transfer") {
+        recipientTeam = Number(req.body?.recipientTeam);
+        if (!Number.isInteger(recipientTeam) || recipientTeam < 0 || recipientTeam >= d.teams.length || recipientTeam === team)
+          return fail(res, 400, "Vui lòng chọn một đội khác để nhận số điểm bị trừ.");
+        d.teams[team].score -= points; d.teams[recipientTeam].score += points;
+      } else d.teams[team].score += delta;
+      if (useHopeStar) d.teams[team].hopeStarUsed = true;
+    }
     q.scoreAwarded = true; q.used = true;
+    const firstTeam = d.teams[team];
     d.scoreHistory = [...(d.scoreHistory || []), {
-      id: crypto.randomUUID(), team, teamName: d.teams[team].name, delta,
-      ...(useHopeStar ? { usedHopeStar: true } : {}),
+      id: crypto.randomUUID(), team, teamName: firstTeam.name, delta,
+      ...(useHopeStar && mode !== "subtract-highest" ? { usedHopeStar: true } : {}),
+      ...(deductions.length ? { deductions } : {}),
       ...(mode === "subtract-transfer" ? { transferTeam: recipientTeam, transferTeamName: d.teams[recipientTeam].name, transferDelta: points } : {}),
       questionNumber: number, questionPlayMode: playModeOf(q),
-      reason: mode === "add" ? `MC xác nhận: ${d.teams[team].name} được cộng ${points} điểm · ô ${number}` :
-        mode === "subtract-transfer" ? `MC xác nhận: ${d.teams[team].name} bị trừ ${points} điểm, chuyển cho ${d.teams[recipientTeam].name} · ô ${number}` :
-        `MC xác nhận: ${d.teams[team].name} bị trừ ${points} điểm · ô ${number}`,
+      reason: mode === "add" ? `${firstTeam.name} được cộng ${points} điểm · ô ${number}` :
+        mode === "subtract-transfer" ? `${firstTeam.name} bị trừ ${points} điểm và chuyển cho ${d.teams[recipientTeam].name} · ô ${number}` :
+        mode === "subtract-highest" ? `Trừ ${deductions.map(x => `${x.teamName} ${Math.abs(x.delta)} điểm`).join(", ")} vì đang có điểm cao nhất · ô ${number}` :
+        `${firstTeam.name} bị trừ ${points} điểm · ô ${number}`,
       actor: "MC/Admin", at: new Date().toISOString()
     }].slice(-500);
     q.questionVisible = false; q.answerVisible = false; d.activeQuestion = null;
@@ -548,8 +562,16 @@ app.post("/api/games/:id/undo-score", adminOnly, async (req, res) => {
     const last = d.scoreHistory?.pop();
     if (!last) return fail(res, 400, "Chưa có thao tác điểm để hoàn tác.");
     if (!d.teams[last.team]) return fail(res, 409, "Không thể hoàn tác vì đội trong lịch sử không còn tồn tại.");
-    d.teams[last.team].score -= last.delta;
-    if (last.usedHopeStar) d.teams[last.team].hopeStarUsed = false;
+    if (Array.isArray(last.deductions) && last.deductions.length) {
+      for (const item of last.deductions) {
+        if (!d.teams[item.team]) return fail(res, 409, "Không thể hoàn tác vì đội trong lịch sử không còn tồn tại.");
+        d.teams[item.team].score -= Number(item.delta) || 0;
+        if (item.usedHopeStar) d.teams[item.team].hopeStarUsed = false;
+      }
+    } else {
+      d.teams[last.team].score -= last.delta;
+      if (last.usedHopeStar) d.teams[last.team].hopeStarUsed = false;
+    }
     if (Number.isInteger(last.transferTeam) && d.teams[last.transferTeam] && Number.isFinite(Number(last.transferDelta))) {
       d.teams[last.transferTeam].score -= Number(last.transferDelta);
     }
