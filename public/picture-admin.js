@@ -64,8 +64,8 @@ async function control(action,extra={}){try{await post("/api/games/"+id+"/pictur
 $("#saveSetup").onclick=async()=>{
  if(savingSetup)return;
  const button=$("#saveSetup");savingSetup=true;button.disabled=true;toast("Đang lưu câu hỏi và thiết lập...");
-  const secretPoints=Number($("#secretPicturePoints").value);if(!Number.isInteger(secretPoints)||secretPoints<1||secretPoints>10000)throw Error("Điểm thưởng ảnh bí mật phải từ 1 đến 10000.");game.secretPicturePoints=secretPoints;
  try{
+  const secretPoints=Number($("#secretPicturePoints").value);if(!Number.isInteger(secretPoints)||secretPoints<1||secretPoints>10000)throw Error("Điểm thưởng ảnh bí mật phải từ 1 đến 10000.");game.secretPicturePoints=secretPoints;
   for(let i=0;i<game.teams.length;i++){
    game.teams[i].name=$('[data-name="'+i+'"]').value.trim()||("Đội "+(i+1));
    game.pictureTeams[i].durationSeconds=Math.max(15,Math.min(3600,Number($('[data-duration="'+i+'"]').value)||60));
