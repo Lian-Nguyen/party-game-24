@@ -131,7 +131,7 @@ function renderScores(){
    const rule=active.scoreRule||{mode:"add",target:"selected",targetTeam:0,points:20};
    const subtract=rule.mode==="subtract",points=Math.max(1,Number(rule.points)||20);
    const team=subtract?d.teams[Number(rule.targetTeam)||0]:null;
-   $("#activeAward").innerHTML=`<div class="active-award-card"><div><strong>Ô ĐANG CHỜ MC CHẤM ĐIỂM · Ô ${active.number}</strong><p>${active.playMode==="score"?"Ô chỉ tính điểm":(active.answerVisible?"Đáp án đã hiển thị":"Chờ MC hiển thị đáp án")} · ${subtract?`Đội ${esc(team?.name||"không rõ")} sẽ bị trừ ${points} điểm`:`Đội được chọn sẽ được cộng ${points} điểm`}</p></div>${active.playMode!=="score"&&!active.answerVisible?'<span class="muted tiny">Chưa thể chấm điểm</span>':subtract?`<button class="btn danger" data-award="fixed" data-number="${active.number}">Xác nhận trừ ${points} điểm đội ${esc(team?.name||"")}</button>`:`<div class="active-team-awards">${d.teams.map((t,i)=>`<button class="btn primary" data-award="${i}" data-number="${active.number}">Cộng ${points} · ${esc(t.name)}</button>`).join("")}</div>`}</div>`;
+   $("#activeAward").innerHTML=`<div class="active-award-card"><div><strong>Ô ĐANG CHỜ MC CHẤM ĐIỂM · Ô ${active.number}</strong><p>${active.playMode==="score"?"Ô chỉ tính điểm":(active.answerVisible?"Đáp án đã hiển thị":"Chờ MC hiển thị đáp án")} · ${subtract?`Đội ${esc(team?.name||"không rõ")} sẽ bị trừ ${points} điểm`:`Đội được chọn sẽ được cộng ${points} điểm`}</p></div>${active.playMode!=="score"&&!active.answerVisible?'<span class="muted tiny">Chưa thể chấm điểm</span>':subtract?`<button class="btn danger" data-award="fixed" data-number="${active.number}">Xác nhận trừ ${points} điểm đội ${esc(team?.name||"")}</button>`:`<div class="active-team-awards">${d.teams.map((t,i)=>`<button class="btn primary" data-award="${i}" data-number="${active.number}">Cộng ${points} · ${esc(t.name)}</button>`).join("")}</div>`}<button class="btn danger" data-wrong="${active.number}" ${active.playMode!=="score"&&!active.answerVisible?"disabled":""}>Xác nhận trả lời sai · 0 điểm</button></div>`;
  }else{
    $("#activeAward").innerHTML='<p class="muted tiny">Chưa có ô nào đang chờ MC xác nhận tính điểm. Khi người chơi chọn ô, hãy cập nhật trạng thái trực tiếp.</p>';
  }
@@ -144,6 +144,13 @@ function renderScores(){
    if(!confirm(`MC xác nhận: ${description} tại ô ${number}?\\n\\nThao tác này sẽ cập nhật bảng điểm ngay lập tức.`))return;
    b.disabled=true;
    try{await post(`/api/games/${state.gameId}/award`,{number,team});await refreshGame();toast("MC đã xác nhận tính điểm.");}
+   catch(e){toast(e.message,true);await refreshGame();}
+ });
+ document.querySelectorAll("[data-wrong]").forEach(b=>b.onclick=async()=>{
+   const number=Number(b.dataset.wrong);
+   if(!confirm(`Xác nhận ô ${number} trả lời SAI? Không đội nào được cộng điểm và ô sẽ bị khóa.`))return;
+   b.disabled=true;
+   try{await post(`/api/games/${state.gameId}/control`,{number,action:"mark-wrong"});await refreshGame();toast("Đã xác nhận trả lời sai · Không đội nào được cộng điểm.");}
    catch(e){toast(e.message,true);await refreshGame();}
  });
  document.querySelectorAll("[data-score]").forEach(b=>b.onclick=async()=>{
