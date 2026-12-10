@@ -26,9 +26,11 @@ function openQuestionModal(){
 }
 function scoringControls(d,active){
  const rule=active.scoreRule||{mode:"add",target:"selected",targetTeam:0,points:20};
- const points=Math.max(1,Number(rule.points)||20),subtract=rule.mode==="subtract";
- if(active.scoreAwarded)return '<div class="score-awarded">✓ MC ĐÃ XÁC NHẬN TÍNH ĐIỂM</div>';
- return "";
+ const points=Math.max(1,Number(rule.points)||20),mode=rule.mode||"add";
+ if(active.scoreAwarded)return '<div class="score-awarded">✓ ĐÃ XÁC NHẬN TÍNH ĐIỂM</div>';
+ if(active.playMode!=="qa")return "";
+ const summary=mode==="subtract-highest"?`Đội có điểm cao nhất sẽ bị trừ ${points} điểm. Nếu có nhiều đội bằng điểm cao nhất, tất cả đều bị trừ.`:mode==="subtract-transfer"?`Đội bạn bị trừ ${points} điểm và cộng điểm vào đội bạn chỉ định.`:mode==="subtract-only"?`Đội bạn đã bị trừ ${points} điểm.`:`Đội bạn được cộng ${points} điểm.`;
+ return `<div class="score-result-summary">${summary}</div>`;
 }
 function render(d){
  if(window.PartyAudio)PartyAudio.syncMusic(d.musicControl);
