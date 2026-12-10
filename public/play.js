@@ -36,7 +36,8 @@ function render(d){
  $("#playScores").innerHTML=d.teams.map(t=>`<div class="play-score"><div class="team-name">${esc(t.name)}</div><div class="team-score">${t.score}</div></div>`).join("");
  const active=d.activeQuestion?d.questions.find(x=>x.number===d.activeQuestion):null;
  const selected=!!(active&&active.questionVisible);
- const finished=!!d.finishedAt;\n if(previous&&window.PartyAudio){const oldActive=previous.activeQuestion?previous.questions?.find(x=>x.number===previous.activeQuestion):null;if(active&&(!oldActive||oldActive.number!==active.number||(!oldActive.questionVisible&&active.questionVisible)))PartyAudio.play("question");else if(active&&oldActive&&!oldActive.answerVisible&&active.answerVisible)PartyAudio.play("answer");if(!previous.finishedAt&&finished)PartyAudio.play("win");}
+ const finished=!!d.finishedAt;
+ if(previous&&window.PartyAudio){const oldActive=previous.activeQuestion?previous.questions?.find(x=>x.number===previous.activeQuestion):null;if(active&&(!oldActive||oldActive.number!==active.number||(!oldActive.questionVisible&&active.questionVisible)))PartyAudio.play("question");else if(active&&oldActive&&!oldActive.answerVisible&&active.answerVisible)PartyAudio.play("answer");if(!previous.finishedAt&&finished)PartyAudio.play("win");}
  const ranking=Array.isArray(d.finalRanking)&&d.finalRanking.length?d.finalRanking:d.teams.map(t=>({name:t.name,score:t.score})).sort((a,b)=>b.score-a.score).map((t,i)=>({...t,rank:i+1}));
  const winners=ranking.filter(t=>t.rank===1);
  $("#boardStatus").textContent=finished?"ĐÃ KẾT THÚC TRÒ CHƠI":selected?`ĐANG CHƠI Ô ${active.number} / 24`:"CHỌN MỘT Ô ĐỂ BẮT ĐẦU";
