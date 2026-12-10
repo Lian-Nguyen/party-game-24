@@ -152,14 +152,18 @@ function renderScores(){
    if(!confirm(`Cộng ${points} điểm cho ${d.teams[team].name} tại ô ${number}?`))return;
    b.disabled=true;try{await post(`/api/games/${state.gameId}/award`,{number,team});await refreshGame();toast("Đã cộng điểm.");}catch(e){toast(e.message,true);await refreshGame();}
  });
- document.querySelectorAll("[data-penalty]").forEach(b=>b.onclick=async()=>{
-   const number=Number(b.dataset.number),team=Number(b.dataset.penalty);
+ document.querySelectorAll("[data-penalty]").forEach(b=>b.onclick=()=>{
+   const team=Number(b.dataset.penalty),number=Number(b.dataset.number);
+   const wrap=b.closest(".active-award-card");
    const options=d.teams.map((t,i)=>i!==team?`<option value="${i}">${esc(t.name)}</option>`:"").join("");
-   const selection=prompt(`Đội ${d.teams[team].name} bị trừ điểm. Nhập số đội nhận điểm:\n${d.teams.map((t,i)=>i!==team?`${i+1}. ${t.name}`:"").filter(Boolean).join("\n")}`);
-   if(selection===null)return;const recipientTeam=Number(selection)-1;
-   if(!Number.isInteger(recipientTeam)||recipientTeam<0||recipientTeam>=d.teams.length||recipientTeam===team)return toast("Đội nhận điểm không hợp lệ.",true);
-   if(!confirm(`Chuyển ${Math.max(1,Number(active.scoreRule?.points)||20)} điểm từ ${d.teams[team].name} sang ${d.teams[recipientTeam].name}?`))return;
-   b.disabled=true;try{await post(`/api/games/${state.gameId}/award`,{number,team,recipientTeam});await refreshGame();toast("Đã chuyển điểm giữa hai đội.");}catch(e){toast(e.message,true);await refreshGame();}
+   wrap.querySelector(".penalty-pick").innerHTML=`<p><strong>${esc(d.teams[team].name)} bị trừ ${Math.max(1,Number(active.scoreRule?.points)||20)} điểm. Chọn đội nhận:</strong></p><select id="recipientTeamSelect">${options}</select><button class="btn primary" id="confirmTransfer" type="button">Xác nhận chuyển điểm</button>`;
+   wrap.querySelector("#confirmTransfer").onclick=async()=>{
+     const recipientTeam=Number(wrap.querySelector("#recipientTeamSelect").value),points=Math.max(1,Number(active.scoreRule?.points)||20);
+     if(!confirm(`Chuyển ${points} điểm từ ${d.teams[team].name} sang ${d.teams[recipientTeam].name}?`))return;
+     wrap.querySelector("#confirmTransfer").disabled=true;
+     try{await post(`/api/games/${state.gameId}/award`,{number,team,recipientTeam});await refreshGame();toast("Đã chuyển điểm giữa hai đội.");}
+     catch(e){toast(e.message,true);await refreshGame();}
+   };
  });
  document.querySelectorAll("[data-deduct]").forEach(b=>b.onclick=async()=>{
    const number=Number(b.dataset.number),team=Number(b.dataset.deduct),points=Math.max(1,Number(active.scoreRule?.points)||20);
