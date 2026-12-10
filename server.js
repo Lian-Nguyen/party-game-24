@@ -444,7 +444,7 @@ app.post("/api/games/:id/control", adminOnly, async (req, res) => {
     if (action === "show-question") { d.activeQuestion = number; q.questionVisible = true; q.answerVisible = false; }
     else if (action === "show-answer") { d.activeQuestion = number; q.questionVisible = true; q.answerVisible = true; }
     else if (action === "mark-used") { q.used = !q.used; }
-    else if (action === "mark-wrong") {
+    else if (action === "mark-wrong" || action === "mark-missed-turn") {
       if (d.activeQuestion !== number || !q.questionVisible) return fail(res, 409, "Ô này không còn được chọn.");
       if (q.used || q.scoreAwarded) return fail(res, 409, "Ô này đã được xử lý.");
       q.used = true; q.scoreAwarded = true;
@@ -494,11 +494,20 @@ app.post("/api/games/:id/award", adminOnly, async (req, res) => {
     if (!Number.isInteger(team) || team < 0 || team >= d.teams.length) return fail(res, 400, "Đội tính điểm không hợp lệ.");
     const points = Math.max(1, Math.min(1000, Number(rule.points) || 20));
     const delta = subtract ? -points : points;
-    d.teams[team].score += delta; q.scoreAwarded = true; q.used = true;
+    let recipientTeam = null;
+    if (subtract) {
+      recipientTeam = Number(req.body?.recipientTeam);
+      if (!Number.isInteger(recipientTeam) || recipientTeam < 0 || recipientTeam >= d.teams.length || recipientTeam === team)
+        return fail(res, 400, "Vui lòng chọn một đội khác để nhận số điểm bị trừ.");
+      d.teams[team].score -= points;
+      d.teams[recipientTeam].score += points;
+    } else d.teams[team].score += points;
+    q.scoreAwarded = true; q.used = true;
     d.scoreHistory = [...(d.scoreHistory || []), {
       id: crypto.randomUUID(), team, teamName: d.teams[team].name, delta,
+      ...(subtract ? { transferTeam: recipientTeam, transferTeamName: d.teams[recipientTeam].name, transferDelta: points } : {}),
       questionNumber: number, questionPlayMode: playModeOf(q),
-      reason: subtract ? `MC xác nhận: Đội ${d.teams[team].name} bị trừ ${points} điểm · ô ${number}` : `MC xác nhận: Đội ${d.teams[team].name} được cộng ${points} điểm · ô ${number}`,
+      reason: subtract ? `MC xác nhận: ${d.teams[team].name} bị trừ ${points} điểm, chuyển cho ${d.teams[recipientTeam].name} · ô ${number}` : `MC xác nhận: Đội ${d.teams[team].name} được cộng ${points} điểm · ô ${number}`,
       actor: "MC/Admin", at: new Date().toISOString()
     }].slice(-500);
     q.questionVisible = false; q.answerVisible = false; d.activeQuestion = null;
@@ -532,6 +541,9 @@ app.post("/api/games/:id/undo-score", adminOnly, async (req, res) => {
     if (!last) return fail(res, 400, "Chưa có thao tác điểm để hoàn tác.");
     if (!d.teams[last.team]) return fail(res, 409, "Không thể hoàn tác vì đội trong lịch sử không còn tồn tại.");
     d.teams[last.team].score -= last.delta;
+    if (Number.isInteger(last.transferTeam) && d.teams[last.transferTeam] && Number.isFinite(Number(last.transferDelta))) {
+      d.teams[last.transferTeam].score -= Number(last.transferDelta);
+    }
     if (last.pictureTile === true && Number.isInteger(last.tileIndex) && d.pictureTeams?.[last.team]?.tiles?.[last.tileIndex]) {
       const tile = d.pictureTeams[last.team].tiles[last.tileIndex];
       tile.used = false; tile.revealed = false; tile.answerVisible = false;
