@@ -29,12 +29,23 @@
  function startFallbackMusic(){
   const source=remoteMusic.url;
   if(!source)return;
-  if(!fallbackMusic||fallbackMusic.src!==new URL(source,location.href).href){
-   if(fallbackMusic){fallbackMusic.pause();fallbackMusic.currentTime=0;}
-   fallbackMusic=new Audio(source);fallbackMusic.loop=true;fallbackMusic.preload="auto";
+  // Reuse one media element for the whole session. Replacing it on every
+  // track change can make Safari/iOS treat the next play() as a fresh
+  // autoplay attempt and require another user gesture.
+  if(!fallbackMusic){
+   fallbackMusic=new Audio();
+   fallbackMusic.loop=true;
+   fallbackMusic.preload="auto";
+  }
+  const nextUrl=new URL(source,location.href).href;
+  if(fallbackMusic.src!==nextUrl){
+   fallbackMusic.pause();
+   fallbackMusic.src=source;
+   fallbackMusic.load();
   }
   fallbackMusic.volume=Math.max(0,Math.min(1,prefs.music));
-  const result=fallbackMusic.play();if(result&&result.catch)result.catch(err=>status("Không thể phát nhạc: "+err.message));
+  const result=fallbackMusic.play();
+  if(result&&result.catch)result.catch(err=>status("Không thể chuyển bài tự động trên trình duyệt này: "+err.message));
  }
  function syncMusic(control){
   if(!control||typeof control!=="object")return;
