@@ -24,7 +24,12 @@
   return "data:audio/wav;base64,"+btoa(binary);
  }
  function startFallbackMusic(){
-  if(!fallbackMusic){fallbackMusic=new Audio(makeFallbackMusic());fallbackMusic.loop=true;fallbackMusic.preload="auto";}
+  const isPictureGame=document.body.classList.contains("picture-play-mode");
+  const source=isPictureGame?makeFallbackMusic():"https://iljhrfxugyujkynddqug.supabase.co/storage/v1/object/public/party-game-audio/ludosoundx-edm-dance-club-music-259530.mp3";
+  if(!fallbackMusic||fallbackMusic.src!==new URL(source,location.href).href){
+   if(fallbackMusic){fallbackMusic.pause();fallbackMusic.currentTime=0;}
+   fallbackMusic=new Audio(source);fallbackMusic.loop=true;fallbackMusic.preload="auto";
+  }
   fallbackMusic.volume=Math.max(0,Math.min(1,prefs.music));
   const result=fallbackMusic.play();if(result&&result.catch)result.catch(err=>status("Không thể phát nhạc: "+err.message));
  }
