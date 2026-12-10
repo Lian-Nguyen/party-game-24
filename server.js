@@ -444,6 +444,12 @@ app.post("/api/games/:id/control", adminOnly, async (req, res) => {
     if (action === "show-question") { d.activeQuestion = number; q.questionVisible = true; q.answerVisible = false; }
     else if (action === "show-answer") { d.activeQuestion = number; q.questionVisible = true; q.answerVisible = true; }
     else if (action === "mark-used") { q.used = !q.used; }
+    else if (action === "mark-wrong") {
+      if (d.activeQuestion !== number || !q.questionVisible) return fail(res, 409, "Ô này không còn được chọn.");
+      if (q.used || q.scoreAwarded) return fail(res, 409, "Ô này đã được xử lý.");
+      q.used = true; q.scoreAwarded = true;
+      q.questionVisible = false; q.answerVisible = false; d.activeQuestion = null;
+    }
     else if (action === "close") { q.questionVisible = false; q.answerVisible = false; if (d.activeQuestion === number) d.activeQuestion = null; }
     else return fail(res, 400, "Thao tác không hợp lệ.");
     await updateGame(g.id, d); res.json({ ok: true });
