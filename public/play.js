@@ -30,9 +30,9 @@ function scoringControls(d,active){
  if(active.scoreAwarded)return '<div class="score-awarded">✓ MC ĐÃ XÁC NHẬN TÍNH ĐIỂM</div>';
  if(subtract){
   const target=d.teams[Number(rule.targetTeam)||0];
-  return `<div class="score-actions-readonly"><span class="score-result-summary">ĐỘI ${esc(target?.name||"được chọn")} SẼ BỊ TRỪ ${points} ĐIỂM</span><p>MC/Admin sẽ xác nhận kết quả trên màn hình quản trị</p></div>`;
+  return `<div class="score-actions-readonly"><p>MC/Admin sẽ xác nhận kết quả trên màn hình quản trị</p></div>`;
  }
- return `<div class="score-actions-readonly"><span class="score-result-summary">ĐỘI ĐƯỢC MC CHỌN SẼ ĐƯỢC CỘNG ${points} ĐIỂM</span><p>MC/Admin sẽ chọn đội và xác nhận điểm trên màn hình quản trị</p></div>`;
+ return `<div class="score-actions-readonly"><p>MC/Admin sẽ chọn đội và xác nhận điểm trên màn hình quản trị</p></div>`;
 }
 function render(d){
  if(d.gameMode==="picture"){renderPictureGame(d);return;}
@@ -70,7 +70,7 @@ function render(d){
  const points=Math.max(1,Number(rule.points)||20);
  const subtract=rule.mode==="subtract";
  const targetTeam=subtract?d.teams[Number(rule.targetTeam)||0]:null;
- $("#revealNumber").textContent=`THỬ THÁCH · Ô SỐ ${active.number}`;
+ $("#revealNumber").textContent=`THỬ THÁCH · Ô SỐ ${active.number} · ${subtract?"−":"+"}${points} ĐIỂM`;
  $("#revealQuestion").classList.remove("hidden");
  $("#revealAnswer").classList.remove("hidden");
  if(qa&&!active.answerVisible){
