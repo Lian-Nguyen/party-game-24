@@ -3,6 +3,7 @@
  let prefs={enabled:false,music:0.22,effects:0.72};
  try{prefs={...prefs,...JSON.parse(localStorage.getItem(KEY)||"{}")} }catch{}
  let ctx=null,musicBus=null,effectBus=null,musicTimer=null,step=0,duckTimer=null,fallbackMusic=null;
+ let remoteMusic={trackId:"starlight",url:"https://iljhrfxugyujkynddqug.supabase.co/storage/v1/object/public/party-game-audio/studiokolomna-starlight-uplifting-edm-dance-273876.mp3",playing:false,revision:0};
  const melody=[659.25,783.99,987.77,783.99,587.33,698.46,880,698.46,523.25,659.25,783.99,659.25,587.33,698.46,880,1046.5];
  function save(){try{localStorage.setItem(KEY,JSON.stringify(prefs))}catch{};paint();}
  function setup(){if(ctx)return;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;ctx=new AC();musicBus=ctx.createGain();effectBus=ctx.createGain();musicBus.gain.value=prefs.music;effectBus.gain.value=prefs.effects;musicBus.connect(ctx.destination);effectBus.connect(ctx.destination);}
@@ -24,14 +25,22 @@
   return "data:audio/wav;base64,"+btoa(binary);
  }
  function startFallbackMusic(){
-  const isPictureGame=document.body.classList.contains("picture-play-mode");
-  const source=isPictureGame?makeFallbackMusic():"https://iljhrfxugyujkynddqug.supabase.co/storage/v1/object/public/party-game-audio/ludosoundx-edm-dance-club-music-259530.mp3";
+  const source=remoteMusic.url;
+  if(!source)return;
   if(!fallbackMusic||fallbackMusic.src!==new URL(source,location.href).href){
    if(fallbackMusic){fallbackMusic.pause();fallbackMusic.currentTime=0;}
    fallbackMusic=new Audio(source);fallbackMusic.loop=true;fallbackMusic.preload="auto";
   }
   fallbackMusic.volume=Math.max(0,Math.min(1,prefs.music));
   const result=fallbackMusic.play();if(result&&result.catch)result.catch(err=>status("Không thể phát nhạc: "+err.message));
+ }
+ function syncMusic(control){
+  if(!control||typeof control!=="object")return;
+  const changed=Number(control.revision)!==Number(remoteMusic.revision)||control.url!==remoteMusic.url;
+  remoteMusic={trackId:String(control.trackId||""),url:String(control.url||""),playing:!!control.playing,revision:Number(control.revision)||0};
+  if(!prefs.enabled)return;
+  if(!remoteMusic.playing){if(fallbackMusic)fallbackMusic.pause();return;}
+  if(changed||fallbackMusic?.paused||!fallbackMusic)startFallbackMusic();
  }
  function status(message){const el=document.querySelector("#audioStatus");if(el)el.textContent=message;}
  function paint(){const btn=document.querySelector("#audioToggle");if(btn)btn.textContent=prefs.enabled?"♫ Âm thanh: BẬT":"♫ Bật âm thanh";if(ctx)status("Âm thanh: "+ctx.state+" · "+ctx.sampleRate+" Hz");const m=document.querySelector("#musicVolume"),e=document.querySelector("#effectVolume");if(m)m.value=String(Math.round(prefs.music*100));if(e)e.value=String(Math.round(prefs.effects*100));document.querySelector("#audioControls")?.classList.toggle("audio-enabled",prefs.enabled);}
@@ -42,7 +51,7 @@
   const resumePromise=ctx.resume();
   // HTMLAudio.play() phải được gọi trực tiếp trong lượt chạm của người dùng trên iPhone.
   prefs.enabled=true;
-  startFallbackMusic();
+  if(remoteMusic.playing)startFallbackMusic();
   const unlock=ctx.createBufferSource();
   unlock.buffer=ctx.createBuffer(1,1,ctx.sampleRate);
   unlock.connect(ctx.destination);
@@ -59,5 +68,5 @@
  }catch(err){prefs.enabled=false;stopMusic();if(fallbackMusic){fallbackMusic.pause();fallbackMusic.currentTime=0;}paint();status("LỖI: "+(err&&err.message?err.message:String(err)));console.warn("PartyAudio could not start:",err);}}
  function disable(){prefs.enabled=false;stopMusic();if(fallbackMusic){fallbackMusic.pause();fallbackMusic.currentTime=0;}if(ctx&&musicBus)musicBus.gain.setTargetAtTime(0,ctx.currentTime,.08);save();}
  document.addEventListener("DOMContentLoaded",()=>{prefs.enabled=false;paint();document.querySelector("#audioToggle")?.addEventListener("click",()=>{if(prefs.enabled)disable();else void enable();});document.querySelector("#musicVolume")?.addEventListener("input",e=>{prefs.music=Number(e.target.value)/100;if(musicBus&&ctx)musicBus.gain.setTargetAtTime(0,ctx.currentTime,.05);if(fallbackMusic)fallbackMusic.volume=prefs.enabled?prefs.music:0;save();});document.querySelector("#effectVolume")?.addEventListener("input",e=>{prefs.effects=Number(e.target.value)/100;if(effectBus)effectBus.gain.setTargetAtTime(prefs.effects,ctx.currentTime,.05);save();});});
- window.PartyAudio={play,enable,disable,get enabled(){return prefs.enabled;}};
+ window.PartyAudio={play,enable,disable,syncMusic,get enabled(){return prefs.enabled;}};
 })();
