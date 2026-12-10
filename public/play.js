@@ -28,11 +28,7 @@ function scoringControls(d,active){
  const rule=active.scoreRule||{mode:"add",target:"selected",targetTeam:0,points:20};
  const points=Math.max(1,Number(rule.points)||20),subtract=rule.mode==="subtract";
  if(active.scoreAwarded)return '<div class="score-awarded">✓ MC ĐÃ XÁC NHẬN TÍNH ĐIỂM</div>';
- if(subtract){
-  const target=d.teams[Number(rule.targetTeam)||0];
-  return `<div class="score-actions-readonly"><p>MC/Admin sẽ xác nhận kết quả trên màn hình quản trị</p></div>`;
- }
- return `<div class="score-actions-readonly"><p>MC/Admin sẽ chọn đội và xác nhận điểm trên màn hình quản trị</p></div>`;
+ return "";
 }
 function render(d){
  if(d.gameMode==="picture"){renderPictureGame(d);return;}
