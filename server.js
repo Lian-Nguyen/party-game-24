@@ -193,7 +193,7 @@ function validateGameData(d) {
   }
   d.teams.forEach(t => {
     if (!t || !clean(t.name, 40) || !Number.isFinite(Number(t.score))) throw new Error("Tên đội hoặc điểm không hợp lệ.");
-    t.name = clean(t.name, 40); t.score = Number(t.score);
+    t.name = clean(t.name, 40); t.score = Number(t.score); t.hopeStarUsed = !!t.hopeStarUsed;
   });
   d.questions.forEach((q, i) => {
     q.number = i + 1;
@@ -493,7 +493,10 @@ app.post("/api/games/:id/award", adminOnly, async (req, res) => {
     const mode = ["subtract-transfer", "subtract-only"].includes(rule.mode) ? rule.mode : (rule.mode === "subtract" ? "subtract-transfer" : "add");
     const team = Number(req.body?.team);
     if (!Number.isInteger(team) || team < 0 || team >= d.teams.length) return fail(res, 400, "Vui lòng chọn đội chịu tác động điểm.");
-    const points = Math.max(1, Math.min(1000, Number(rule.points) || 20));
+    const basePoints = Math.max(1, Math.min(1000, Number(rule.points) || 20));
+    const useHopeStar = req.body?.useHopeStar === true;
+    if (useHopeStar && d.teams[team].hopeStarUsed) return fail(res, 409, "Đội này đã sử dụng Ngôi sao hy vọng trong ván này.");
+    const points = Math.min(2000, basePoints * (useHopeStar ? 2 : 1));
     const delta = mode === "add" ? points : -points;
     let recipientTeam = null;
     if (mode === "subtract-transfer") {
@@ -503,9 +506,11 @@ app.post("/api/games/:id/award", adminOnly, async (req, res) => {
       d.teams[team].score -= points;
       d.teams[recipientTeam].score += points;
     } else d.teams[team].score += delta;
+    if (useHopeStar) d.teams[team].hopeStarUsed = true;
     q.scoreAwarded = true; q.used = true;
     d.scoreHistory = [...(d.scoreHistory || []), {
       id: crypto.randomUUID(), team, teamName: d.teams[team].name, delta,
+      ...(useHopeStar ? { usedHopeStar: true } : {}),
       ...(mode === "subtract-transfer" ? { transferTeam: recipientTeam, transferTeamName: d.teams[recipientTeam].name, transferDelta: points } : {}),
       questionNumber: number, questionPlayMode: playModeOf(q),
       reason: mode === "add" ? `MC xác nhận: ${d.teams[team].name} được cộng ${points} điểm · ô ${number}` :
@@ -544,6 +549,7 @@ app.post("/api/games/:id/undo-score", adminOnly, async (req, res) => {
     if (!last) return fail(res, 400, "Chưa có thao tác điểm để hoàn tác.");
     if (!d.teams[last.team]) return fail(res, 409, "Không thể hoàn tác vì đội trong lịch sử không còn tồn tại.");
     d.teams[last.team].score -= last.delta;
+    if (last.usedHopeStar) d.teams[last.team].hopeStarUsed = false;
     if (Number.isInteger(last.transferTeam) && d.teams[last.transferTeam] && Number.isFinite(Number(last.transferDelta))) {
       d.teams[last.transferTeam].score -= Number(last.transferDelta);
     }
@@ -597,7 +603,7 @@ app.post("/api/games/:id/new-round", adminOnly, async (req, res) => {
     const g = await getGame(req.params.id); if (!g) return fail(res, 404, "Không tìm thấy trò chơi.");
     const d = g.data;
     if (!d.finishedAt) d.rounds = [...(d.rounds || []), { endedAt: new Date().toISOString(), scores: d.teams.map(t => ({ name: t.name, score: t.score })) }].slice(-100);
-    d.teams.forEach(t => t.score = 0);
+    d.teams.forEach(t => { t.score = 0; t.hopeStarUsed = false; });
     d.questions.forEach(q => { q.used = false; q.questionVisible = false; q.answerVisible = false; q.scoreAwarded = false; });
     if (d.gameMode === "picture") {
       d.pictureTeams.forEach(team => team.tiles.forEach(tile => { tile.used = false; tile.revealed = false; tile.answerVisible = false; }));
