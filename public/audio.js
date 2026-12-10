@@ -14,7 +14,8 @@
   start:[[523,0],[659,.12],[784,.24],[1047,.42]],question:[[659,0],[784,.12],[988,.24]],answer:[[784,0],[988,.13],[1175,.28]],correct:[[784,0],[988,.12],[1175,.24],[1568,.42]],wrong:[[330,0],[277,.18],[220,.38]],lucky:[[784,0],[988,.12],[1175,.24],[1568,.38],[1760,.55]],timeout:[[440,0],[330,.22],[220,.48]],reveal:[[523,0],[659,.16],[784,.32],[1047,.52]],win:[[523,0],[659,.16],[784,.32],[1047,.5],[1319,.72],[1568,.95]],click:[[880,0]]
  };
  function play(name){if(!prefs.enabled)return;setup();if(!ctx)return;ctx.resume?.();const list=patterns[name]||patterns.click,now=ctx.currentTime;list.forEach(([f,t],i)=>tone(f,now+t,.18,name==="click"?.045:.11,i%2?"triangle":"sine",effectBus));if(musicBus){musicBus.gain.cancelScheduledValues(now);musicBus.gain.setTargetAtTime(prefs.music*.28,now,.035);if(duckTimer)clearTimeout(duckTimer);duckTimer=setTimeout(()=>{if(ctx&&musicBus&&prefs.enabled)musicBus.gain.setTargetAtTime(prefs.music,ctx.currentTime,.18)},850);}}
- function paint(){const btn=document.querySelector("#audioToggle");if(btn)btn.textContent=prefs.enabled?"♫ Âm thanh: BẬT":"♫ Bật âm thanh";const m=document.querySelector("#musicVolume"),e=document.querySelector("#effectVolume");if(m)m.value=String(Math.round(prefs.music*100));if(e)e.value=String(Math.round(prefs.effects*100));document.querySelector("#audioControls")?.classList.toggle("audio-enabled",prefs.enabled);}
+ function status(message){const el=document.querySelector("#audioStatus");if(el)el.textContent=message;}
+ function paint(){const btn=document.querySelector("#audioToggle");if(btn)btn.textContent=prefs.enabled?"♫ Âm thanh: BẬT":"♫ Bật âm thanh";if(ctx)status("Âm thanh: "+ctx.state+" · "+ctx.sampleRate+" Hz");const m=document.querySelector("#musicVolume"),e=document.querySelector("#effectVolume");if(m)m.value=String(Math.round(prefs.music*100));if(e)e.value=String(Math.round(prefs.effects*100));document.querySelector("#audioControls")?.classList.toggle("audio-enabled",prefs.enabled);}
  async function enable(){try{
   prefs.enabled=true;
   setup();
@@ -27,11 +28,12 @@
   unlock.start(0);
   tone(880,ctx.currentTime,.16,.12,"sine",effectBus);
   await resumePromise;
-  if(ctx.state!=="running")throw new Error("AudioContext is not running");
+  if(ctx.state!=="running")throw new Error("AudioContext is not running ("+ctx.state+")");status("Đã bật · AudioContext running · "+ctx.sampleRate+" Hz");
   if(musicBus)musicBus.gain.setTargetAtTime(prefs.music,ctx.currentTime,.08);
   startMusic();play("start");save();
- }catch(err){prefs.enabled=false;stopMusic();paint();console.warn("PartyAudio could not start:",err);}}
+ }catch(err){prefs.enabled=false;stopMusic();paint();status("LỖI: "+(err&&err.message?err.message:String(err)));console.warn("PartyAudio could not start:",err);}}
+ async function testOutput(){try{setup();if(!ctx)throw new Error("Trình duyệt không hỗ trợ Web Audio API");const p=ctx.resume();const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type="sine";osc.frequency.setValueAtTime(440,ctx.currentTime);osc.frequency.setValueAtTime(660,ctx.currentTime+.45);osc.frequency.setValueAtTime(880,ctx.currentTime+.9);gain.gain.setValueAtTime(.0001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.45,ctx.currentTime+.08);gain.gain.setValueAtTime(.45,ctx.currentTime+1.25);gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+1.5);osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+1.55);await p;status("Đã phát thử · "+ctx.state+" · "+ctx.sampleRate+" Hz");}catch(err){status("LỖI THỬ ÂM THANH: "+(err&&err.message?err.message:String(err)));console.warn("PartyAudio test failed:",err);}}
  function disable(){prefs.enabled=false;stopMusic();if(ctx&&musicBus)musicBus.gain.setTargetAtTime(0,ctx.currentTime,.08);save();}
- document.addEventListener("DOMContentLoaded",()=>{prefs.enabled=false;paint();document.querySelector("#audioToggle")?.addEventListener("click",()=>{if(prefs.enabled)disable();else void enable();});document.querySelector("#musicVolume")?.addEventListener("input",e=>{prefs.music=Number(e.target.value)/100;if(musicBus&&ctx)musicBus.gain.setTargetAtTime(prefs.enabled?prefs.music:0,ctx.currentTime,.05);save();});document.querySelector("#effectVolume")?.addEventListener("input",e=>{prefs.effects=Number(e.target.value)/100;if(effectBus)effectBus.gain.setTargetAtTime(prefs.effects,ctx.currentTime,.05);save();});});
- window.PartyAudio={play,enable,disable,get enabled(){return prefs.enabled;}};
+ document.addEventListener("DOMContentLoaded",()=>{prefs.enabled=false;paint();document.querySelector("#audioToggle")?.addEventListener("click",()=>{if(prefs.enabled)disable();else void enable();});document.querySelector("#audioTest")?.addEventListener("click",()=>void testOutput());document.querySelector("#musicVolume")?.addEventListener("input",e=>{prefs.music=Number(e.target.value)/100;if(musicBus&&ctx)musicBus.gain.setTargetAtTime(prefs.enabled?prefs.music:0,ctx.currentTime,.05);save();});document.querySelector("#effectVolume")?.addEventListener("input",e=>{prefs.effects=Number(e.target.value)/100;if(effectBus)effectBus.gain.setTargetAtTime(prefs.effects,ctx.currentTime,.05);save();});});
+ window.PartyAudio={play,enable,disable,testOutput,get enabled(){return prefs.enabled;}};
 })();
