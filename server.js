@@ -31,6 +31,20 @@ app.use(cookieParser());
 app.use(express.static(path.join(__dirname, "public")));
 app.use("/api/auth/login", rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false }));
 
+// Diagnostic logging for Game 1 saves. Never log request bodies, cookies, or credentials.
+app.use((req, res, next) => {
+  if (req.method === "PUT" && /^\/api\/games\/[^/]+$/.test(req.path)) {
+    const startedAt = Date.now();
+    console.log("[Game1 save] request received", { method: req.method, path: req.path });
+    res.on("finish", () => {
+      console.log("[Game1 save] response finished", {
+        path: req.path, status: res.statusCode, durationMs: Date.now() - startedAt
+      });
+    });
+  }
+  next();
+});
+
 const fail = (res, status, message) => res.status(status).json({ error: message });
 const clean = (v, max = 200) => String(v ?? "").trim().slice(0, max);
 const validId = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(v));
@@ -268,7 +282,13 @@ app.put("/api/games/:id", adminOnly, async (req, res) => {
     const d = validateGameData(req.body?.data);
     const updated = await updateGame(old.id, d);
     res.json({ ok: true, updated_at: updated.updated_at });
-  } catch (e) { fail(res, 400, e.message); }
+  } catch (e) {
+    console.error("[Game1 save] failed", {
+      gameId: req.params.id, message: e.message, code: e.code,
+      details: e.details, hint: e.hint
+    });
+    fail(res, 400, e.message);
+  }
 });
 app.post("/api/games/:id/duplicate", adminOnly, async (req, res) => {
   try {
